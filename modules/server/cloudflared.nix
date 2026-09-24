@@ -17,9 +17,19 @@
       Restart = "on-failure";
       RestartSec = "5s";
       NoNewPrivileges = true;
+      CapabilityBoundingSet = "";
+      AmbientCapabilities = "";
       ProtectHome = true;
       ProtectSystem = "strict";
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
       PrivateTmp = true;
+      PrivateDevices = true;
+      RestrictSUIDSGID = true;
+      LockPersonality = true;
+      RestrictAddressFamilies = ["AF_UNIX" "AF_INET" "AF_INET6"];
+      SystemCallArchitectures = "native";
     };
   };
 }

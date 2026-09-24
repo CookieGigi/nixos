@@ -28,6 +28,16 @@
       }
     }
 
+    # Cloudflared uses this separate loopback-published listener. Unknown hosts
+    # have no route here, even if a tunnel hostname is added in the dashboard.
+    https://auth.cookiegigi.com:8443 {
+      reverse_proxy authelia:9091
+    }
+
+    https://photo.cookiegigi.com:8443 {
+      reverse_proxy immich-server:2283
+    }
+
     *.cookiegigi.com {
       tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
@@ -175,6 +185,7 @@ in {
       PublishPort=80:80
       PublishPort=443:443
       PublishPort=443:443/udp
+      PublishPort=127.0.0.1:8443:8443
       Volume=${caddyfile}:/etc/caddy/Caddyfile:ro
       Volume=/persist/caddy/srv:/srv
       Volume=/persist/caddy/data:/data
