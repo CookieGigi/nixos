@@ -81,6 +81,7 @@ in {
     Environment=ENABLE_OPENAI_API=True
     Environment=OPENAI_API_BASE_URLS=http://llama:8080/v1
     Environment=OPENAI_API_KEYS=none
+    Environment=DEFAULT_MODELS=Ornith-1.5-9B-Q5_K_M
     Environment=AUDIO_STT_ENGINE=openai
     Environment=AUDIO_STT_OPENAI_API_BASE_URL=http://speaches:8000/v1
     Environment=AUDIO_STT_OPENAI_API_KEY=not-needed

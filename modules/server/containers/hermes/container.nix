@@ -2,7 +2,7 @@
   initialConfig = (pkgs.formats.yaml {}).generate "hermes-config.yaml" {
     model = {
       provider = "custom";
-      default = "Qwen_Qwen3.5-9B-Q4_K_M";
+      default = "Ornith-1.5-9B-Q5_K_M";
       base_url = "http://llama:8080/v1";
       api_key = "none";
       api_mode = "chat_completions";
