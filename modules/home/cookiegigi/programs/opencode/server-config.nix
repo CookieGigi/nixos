@@ -42,7 +42,7 @@
     base.config
     // {
       "$schema" = "https://opencode.ai/config.json";
-      model = "local/ornith-1.5-9b";
+      model = "local/qwen-3.5-9b";
       small_model = "local/qwen-3.5-4b";
       agent = agents;
 
