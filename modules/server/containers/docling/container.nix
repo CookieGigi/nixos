@@ -11,6 +11,7 @@
     Network=caddy.network
     User=1001
     Group=0
+    Environment=DOCLING_SERVE_ENABLE_UI=true
     DropCapability=all
     NoNewPrivileges=true
 

@@ -66,6 +66,14 @@
       }
     }
 
+    docling.cookiegigi.com {
+      route {
+        import private_only
+        import authelia
+        reverse_proxy docling:5001
+      }
+    }
+
     comfyui.cookiegigi.com {
       route {
         import private_only
