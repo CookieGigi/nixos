@@ -62,8 +62,8 @@ in {
   environment.etc."containers/systemd/open-webui.container".text = ''
     [Unit]
     Description=Open WebUI
-    After=network-online.target caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service open-webui-secret.service
-    Requires=caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service open-webui-secret.service
+    After=network-online.target caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service docling.service open-webui-secret.service
+    Requires=caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service docling.service open-webui-secret.service
     RequiresMountsFor=/persist/open-webui
 
     [Container]
@@ -99,6 +99,8 @@ in {
     Environment=ENABLE_PERSISTENT_CONFIG=False
     Environment=ENABLE_VERSION_UPDATE_CHECK=False
     Environment=RAG_EMBEDDING_MODEL_AUTO_UPDATE=False
+    Environment=CONTENT_EXTRACTION_ENGINE=docling
+    Environment=DOCLING_SERVER_URL=http://docling:5001
     Environment=ENABLE_WEB_SEARCH=True
     Environment=WEB_SEARCH_ENGINE=searxng
     Environment=SEARXNG_QUERY_URL=http://searxng:8080/search?q=<query>

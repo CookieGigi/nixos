@@ -13,6 +13,7 @@
     ./containers/immich
     ./containers/llama
     ./containers/speaches
+    ./containers/docling
     ./containers/open-webui
     ./containers/searxng
     ./containers/hermes
