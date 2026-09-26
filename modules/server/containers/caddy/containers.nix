@@ -188,11 +188,12 @@ in {
       Network=bookorbit.network
       Network=fileflows-proxy.network
       Network=home-assistant-proxy.network:ip=10.89.100.2
+      Network=immich.network
       Network=jellyfin.network
       Network=zot.network
-      PublishPort=80:80
-      PublishPort=443:443
-      PublishPort=443:443/udp
+      PublishPort=192.168.1.49:80:80
+      PublishPort=192.168.1.49:443:443
+      PublishPort=192.168.1.49:443:443/udp
       PublishPort=127.0.0.1:8443:8443
       Volume=${caddyfile}:/etc/caddy/Caddyfile:ro
       Volume=/persist/caddy/srv:/srv

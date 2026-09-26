@@ -17,7 +17,7 @@
     set -euo pipefail
 
     if [ ! -e /persist/hermes/config.yaml ]; then
-      ${pkgs.coreutils}/bin/install -o 409 -g 409 -m 0600 \
+      ${pkgs.coreutils}/bin/install -m 0600 \
         ${initialConfig} /persist/hermes/config.yaml
     fi
     ${pkgs.python3.withPackages (ps: [ps.pyyaml])}/bin/python \
@@ -37,6 +37,7 @@ in {
     Image=docker.io/nousresearch/hermes-agent:latest
     ContainerName=hermes
     Network=caddy.network
+    Network=signal-cli.network
     Volume=/persist/hermes:/opt/data
     Volume=${./image-gen}:/opt/data/plugins/image_gen/comfyui-local:ro
     Volume=${workflow}:/opt/data/comfyui-workflow.json:ro
@@ -51,7 +52,8 @@ in {
     Exec=gateway run
 
     [Service]
-    ExecStartPre=${seedConfig}
+    # Container-writable config must never be processed with host root privileges.
+    ExecStartPre=${pkgs.util-linux}/bin/setpriv --reuid=409 --regid=409 --clear-groups --no-new-privs ${seedConfig}
     UMask=0077
     Restart=always
     RestartSec=5

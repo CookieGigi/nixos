@@ -6,11 +6,16 @@ _: {
     # Caddy is connected to multiple Podman bridges, so replies may use a
     # different bridge from ingress. Loose mode still rejects unroutable sources.
     checkReversePath = "loose";
+    # Management is IPv4 LAN-only; do not open SSH on public IPv6 interfaces.
+    extraCommands = ''
+      iptables -A nixos-fw -s 192.168.1.0/24 -p tcp --dport 22 -j nixos-fw-accept
+    '';
   };
 
   # SSH hardening
   services.openssh = {
     enable = true;
+    openFirewall = false;
     settings = {
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;

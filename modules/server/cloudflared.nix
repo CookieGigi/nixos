@@ -3,7 +3,7 @@
   pkgs,
   ...
 }: {
-  sops.secrets."cloudflared-tunnel-token" = {};
+  sops.secrets."cloudflared-tunnel-token".restartUnits = ["cloudflared.service"];
 
   systemd.services.cloudflared = {
     description = "Cloudflare Tunnel";

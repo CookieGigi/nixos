@@ -91,6 +91,8 @@ in {
       ContainerName=immich-machine-learning
       User=300
       Group=300
+      NoNewPrivileges=true
+      DropCapability=all
       Network=immich-internal.network
       AddDevice=nvidia.com/gpu=all
       Volume=/persist/immich/model-cache:/cache
@@ -125,9 +127,10 @@ in {
       User=300
       Group=300
       GroupAdd=201
+      NoNewPrivileges=true
+      DropCapability=all
       Network=immich-internal.network
       Network=immich.network
-      Network=caddy.network
       AddHost=auth.cookiegigi.com:192.168.1.49
       AddDevice=nvidia.com/gpu=all
       Volume=/persist/immich/library:/data
