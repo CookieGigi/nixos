@@ -11,6 +11,7 @@
     Network=caddy.network
     DropCapability=all
     NoNewPrivileges=true
+    HealthCmd=bun -e "fetch('http://127.0.0.1:3010/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
     Notify=healthy
 
     [Service]
