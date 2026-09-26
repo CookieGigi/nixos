@@ -29,5 +29,6 @@
     ./containers/home-assistant
     ./containers/paperless
     ./containers/jellyfin
+    ./containers/wger
   ];
 }
