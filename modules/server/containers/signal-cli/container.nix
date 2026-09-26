@@ -3,6 +3,7 @@
     [Network]
     NetworkName=signal-cli
     # Signal needs Internet egress, but only Hermes shares this bridge.
+    Options=isolate=true
   '';
 
   environment.etc."containers/systemd/signal-cli.container".text = ''

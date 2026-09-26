@@ -101,8 +101,15 @@
     zot.cookiegigi.com {
       route {
         import private_only
-        import authelia
-        reverse_proxy zot:5000
+        # Registry clients use Zot credentials, not browser SSO redirects.
+        @registry path /v2 /v2/*
+        handle @registry {
+          reverse_proxy zot:5000
+        }
+        handle {
+          import authelia
+          reverse_proxy zot:5000
+        }
       }
     }
 

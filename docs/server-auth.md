@@ -12,8 +12,9 @@ Caddy terminates HTTPS using the existing Cloudflare DNS-01 configuration.
 | Immich | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 | Paperless | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 
-Other services are unchanged. This does not add registry authentication to Zot or
-API authentication to Llama, and does not replace Jellyfin/Home Assistant login.
+Zot uses native publisher authentication for its registry API and Authelia for
+its web UI; see [Zot Registry Security](zot-security.md). This does not add API
+authentication to Llama or replace Jellyfin/Home Assistant login.
 Local application passwords bypass IdP MFA intentionally as a recovery path.
 
 ## Network Boundary

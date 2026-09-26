@@ -61,8 +61,10 @@ can connect to loopback, and LAN clients can still access the normal listeners.
   and disallow privilege gains, retaining their existing GPU access.
 - Signal's unauthenticated HTTP API is on a dedicated bridge shared only with
   Hermes, with no published host port. Internet egress remains enabled for
-  messaging. Separate bridges reduce lateral access but are not an outbound
-  firewall: validate Podman's actual inter-bridge forwarding policy on the host.
+  messaging. Both Immich bridges and the Signal bridge explicitly set
+  `isolate=true` to block traffic between them. In Podman 5 this applies only
+  when both bridges opt in; it does not block access to other, non-isolated
+  bridges or act as an outbound destination allowlist.
 - Hermes configuration seeding runs as UID/GID 409 with no supplementary groups
   and no new privileges, rather than processing container-writable files as root.
 - Rotating the SOPS tunnel token restarts `cloudflared.service` so its systemd
@@ -89,12 +91,60 @@ direct access to the server's public addresses, not just Cloudflare hostnames.
   to other local origins. Enforce account MFA, minimum dashboard permissions, the
   two-route allowlist above, and verified origin TLS. These dashboard settings
   cannot be verified or enforced by this flake.
-- The local Zot registry currently permits unauthenticated writes. Loopback
-  publication is not protection against local users or host-network containers.
-  Configure authenticated push access and pin the custom Caddy image by a verified
-  digest before treating its image supply chain as protected.
+- Zot requires native publisher authentication once its credential is bootstrapped
+  and the updated service is deployed; see [Zot Registry Security](zot-security.md).
+  Caddy still needs a verified image digest pin. Loopback publication alone is not
+  protection against local users or host-network containers.
 - Several images use mutable tags. Establish reviewed, digest-pinned updates;
   pinning without regular security updates is not sufficient.
 - Other internal applications still share the general proxy network. Host-network
   Home Assistant can reach loopback services. Further isolation and backend
   authentication are needed for stronger protection against a compromised app.
+
+## Applying the Bridge Isolation Fix
+
+A live test found that Immich could reach Signal by IP despite separate bridge
+membership. Podman 5.8.6 / Netavark 1.17.2 require explicit isolation on both
+bridges. The `immich`, `immich-internal`, and `signal-cli` networks now opt in.
+The shared `caddy` bridge is intentionally unchanged: Immich's SSO currently
+uses Caddy's published LAN port, which may DNAT to that bridge. A broader policy
+must account for that HTTPS path before isolating the remaining networks.
+
+Existing networks are NOT updated by Quadlet's `network create --ignore`.
+After an approved rebuild, use a maintenance window to recreate only these
+three networks. This interrupts photo services, Signal, Hermes, and Caddy.
+Record the current network configuration first. Do not use `--force`, network
+pruning, or volume removal; if removal reports an attached container, investigate
+that consumer rather than forcing deletion.
+
+```bash
+sudo podman network inspect immich immich-internal signal-cli
+sudo systemctl stop caddy.service hermes.service signal-cli.service immich-server.service immich-machine-learning.service immich-database.service immich-redis.service
+sudo systemctl stop immich-network.service immich-internal-network.service signal-cli-network.service
+sudo podman network rm immich immich-internal signal-cli
+sudo systemctl daemon-reload
+sudo systemctl start immich-network.service immich-internal-network.service signal-cli-network.service
+sudo podman network inspect immich immich-internal signal-cli
+sudo systemctl start immich-database.service immich-redis.service immich-machine-learning.service immich-server.service signal-cli.service hermes.service caddy.service
+```
+
+If stopping the network units already removed their networks, skip removing those
+names. Confirm each recreated network has `"isolate": "true"` in its options
+before starting the containers. Container addresses may change after recreation.
+
+Retest Immich-to-Signal using Signal's new bridge IP, not its old IP or DNS name:
+
+```bash
+signal_ip=$(sudo podman inspect signal-cli --format '{{(index .NetworkSettings.Networks "signal-cli").IPAddress}}')
+sudo podman exec immich-server node -e '
+fetch("http://" + process.argv[1] + ":8080/api/v1/check", {signal: AbortSignal.timeout(5000)})
+  .then(r => {console.error("FAIL: Signal reachable, HTTP", r.status); process.exitCode = 1;})
+  .catch(e => console.log("Connection failed:", e.cause?.code || e.message));
+' "$signal_ip"
+```
+
+Any HTTP response means isolation failed. A timeout is consistent with isolation
+only after confirming Signal is healthy and Hermes can still reach it. A refused
+connection or missing Node executable is inconclusive. Verify Signal send/receive,
+Immich local login and SSO, uploads, ML processing, and external Caddy access.
+Repeat the isolation test after a firewall reload and reboot to check persistence.

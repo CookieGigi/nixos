@@ -215,38 +215,53 @@
           ]);
       };
 
-    apps.x86_64-linux.bootstrap-authelia = {
-      type = "app";
-      meta.description = "Bootstrap encrypted Authelia credentials and Immich settings";
-      program = let
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      in
-        pkgs.lib.getExe (pkgs.writeShellApplication {
-          name = "bootstrap-authelia";
-          runtimeInputs = with pkgs; [
-            sops
-            authelia
-            openssl
-            jq
-            coreutils
-            (python3.withPackages (ps: [ps.argon2-cffi]))
-          ];
-          text = builtins.readFile ./scripts/bootstrap-authelia.sh;
-        });
-    };
+    apps.x86_64-linux = {
+      bootstrap-authelia = {
+        type = "app";
+        meta.description = "Bootstrap encrypted Authelia credentials and Immich settings";
+        program = let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+          pkgs.lib.getExe (pkgs.writeShellApplication {
+            name = "bootstrap-authelia";
+            runtimeInputs = with pkgs; [
+              sops
+              authelia
+              openssl
+              jq
+              coreutils
+              (python3.withPackages (ps: [ps.argon2-cffi]))
+            ];
+            text = builtins.readFile ./scripts/bootstrap-authelia.sh;
+          });
+      };
 
-    apps.x86_64-linux.edit-secrets = {
-      type = "app";
-      meta.description = "Edit SOPS-encrypted secrets using the configured age key";
-      program = let
-        pkgs = nixpkgs.legacyPackages.x86_64-linux;
-      in
-        toString (
-          pkgs.writeShellScript "sops-edit-secrets" ''
-            export SOPS_AGE_KEY_FILE="''${SOPS_AGE_KEY_FILE:-/persist/var/lib/sops-nix/key.txt}"
-            exec ${pkgs.sops}/bin/sops "''${1:-secrets/secrets.yaml}"
-          ''
-        );
+      bootstrap-zot = {
+        type = "app";
+        meta.description = "Bootstrap encrypted Zot publisher credentials";
+        program = let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+          pkgs.lib.getExe (pkgs.writeShellApplication {
+            name = "bootstrap-zot";
+            runtimeInputs = with pkgs; [sops apacheHttpd jq coreutils];
+            text = builtins.readFile ./scripts/bootstrap-zot.sh;
+          });
+      };
+
+      edit-secrets = {
+        type = "app";
+        meta.description = "Edit SOPS-encrypted secrets using the configured age key";
+        program = let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+          toString (
+            pkgs.writeShellScript "sops-edit-secrets" ''
+              export SOPS_AGE_KEY_FILE="''${SOPS_AGE_KEY_FILE:-/persist/var/lib/sops-nix/key.txt}"
+              exec ${pkgs.sops}/bin/sops "''${1:-secrets/secrets.yaml}"
+            ''
+          );
+      };
     };
   };
 }

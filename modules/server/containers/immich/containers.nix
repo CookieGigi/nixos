@@ -18,6 +18,8 @@ in {
     "containers/systemd/immich-internal.network".text = ''
       [Network]
       NetworkName=immich-internal
+      # Podman 5 blocks cross-bridge traffic only when both networks opt in.
+      Options=isolate=true
 
       [Install]
       WantedBy=multi-user.target
@@ -26,6 +28,7 @@ in {
     "containers/systemd/immich.network".text = ''
       [Network]
       NetworkName=immich
+      Options=isolate=true
 
       [Install]
       WantedBy=multi-user.target

@@ -4,5 +4,6 @@ _: {
     ./container.nix
     ./user.nix
     ./filesystems.nix
+    ./sops.nix
   ];
 }

@@ -1,2 +1,6 @@
+CADDY_IMAGE := zot.cookiegigi.com/caddy-cloudflare:2.11.4
+
+.PHONY: caddy
 caddy:
-	 cd caddy && TMPDIR=./tmp podman build  -t zot.cookiegigi.com:5050/caddy-cloudflare:2.11.4 . && podman push --tls-verify=false zot.cookiegigi.com:5050/caddy-cloudflare:2.11.4
+	podman build -t $(CADDY_IMAGE) caddy
+	podman push --digestfile caddy-cloudflare.digest $(CADDY_IMAGE)
