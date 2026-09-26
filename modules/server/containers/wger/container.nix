@@ -129,6 +129,7 @@
       Environment=POSTGRES_DB=wger
       Environment=DJANGO_CACHE_BACKEND=django_redis.cache.RedisCache
       Environment=DJANGO_CACHE_LOCATION=redis://wger-cache:6379/1
+      Environment=DJANGO_CACHE_CLIENT_CLASS=django_redis.client.DefaultClient
       Environment=CELERY_BROKER=redis://wger-cache:6379/2
       Environment=CELERY_BACKEND=redis://wger-cache:6379/2
       Environment=USE_CELERY=True
@@ -183,6 +184,7 @@
       Environment=POSTGRES_DB=wger
       Environment=DJANGO_CACHE_BACKEND=django_redis.cache.RedisCache
       Environment=DJANGO_CACHE_LOCATION=redis://wger-cache:6379/1
+      Environment=DJANGO_CACHE_CLIENT_CLASS=django_redis.client.DefaultClient
       Environment=CELERY_BROKER=redis://wger-cache:6379/2
       Environment=CELERY_BACKEND=redis://wger-cache:6379/2
       Environment=USE_CELERY=True
@@ -226,6 +228,7 @@
       Environment=POSTGRES_DB=wger
       Environment=DJANGO_CACHE_BACKEND=django_redis.cache.RedisCache
       Environment=DJANGO_CACHE_LOCATION=redis://wger-cache:6379/1
+      Environment=DJANGO_CACHE_CLIENT_CLASS=django_redis.client.DefaultClient
       Environment=CELERY_BROKER=redis://wger-cache:6379/2
       Environment=CELERY_BACKEND=redis://wger-cache:6379/2
       Environment=USE_CELERY=True
