@@ -10,3 +10,5 @@ backup-sops-key.txt
 *-age-key.txt
 /.opencode/plans
 /images/caddy-cloudflare.digest
+/images/.tmp/
+/images/.storage/

@@ -93,8 +93,9 @@ direct access to the server's public addresses, not just Cloudflare hostnames.
   cannot be verified or enforced by this flake.
 - Zot requires native publisher authentication once its credential is bootstrapped
   and the updated service is deployed; see [Zot Registry Security](zot-security.md).
-  Caddy still needs a verified image digest pin. Loopback publication alone is not
-  protection against local users or host-network containers.
+  Caddy is pinned to the digest recorded by the authenticated custom-image push.
+  Loopback publication alone is not protection against local users or
+  host-network containers.
 - Several images use mutable tags. Establish reviewed, digest-pinned updates;
   pinning without regular security updates is not sufficient.
 - Other internal applications still share the general proxy network. Host-network

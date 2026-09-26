@@ -203,7 +203,7 @@ in {
       After=network-online.target
 
       [Container]
-      Image=zot.cookiegigi.com:5050/caddy-cloudflare:2.11.4
+      Image=zot.cookiegigi.com:5050/caddy-cloudflare@sha256:a01978ace74b5ea75ab2ccb9c8909615d3d5004a18790dd2dcd7e349cf60e0c2
       ContainerName=caddy
       # Keep a single default-route network for symmetric published-port replies.
       Network=caddy.network

@@ -131,9 +131,12 @@ intentional: Caddy must not depend on its own HTTPS listener to pull its image.
 The HTTPS publisher and loopback reader access the same Zot repository. Test the
 digest pull from the server before switching Caddy to it.
 
-**The configuration still uses Caddy's existing tag until that verified digest is
-available.** Registry authorization prevents unauthenticated replacement, but
-does not make mutable tags immutable. Do not trust a digest fetched solely from
+The configuration pins Caddy to the manifest digest recorded by the successful
+authenticated push. Repeat this build, push, and pin workflow for future updates.
+The Makefile keeps temporary blobs in `images/.tmp` and image storage in
+`images/.storage`, outside the ephemeral root tmpfs; both paths are Git-ignored.
+Registry authorization prevents unauthenticated replacement, but does not make
+mutable tags immutable. Do not trust a digest fetched solely from
 the previously writable registry as evidence of a trusted build. Zot itself also
 still uses its existing `latest` image reference; version/digest pinning and
 regular reviewed updates remain follow-up work.
