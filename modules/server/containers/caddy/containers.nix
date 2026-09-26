@@ -38,6 +38,20 @@
       reverse_proxy immich-server:2283
     }
 
+    https://wger.cookiegigi.com:8443 {
+      handle_path /static/* {
+        root * /wger/static
+        file_server
+      }
+      handle_path /media/* {
+        root * /wger/media
+        file_server
+      }
+      handle {
+        reverse_proxy wger:8000
+      }
+    }
+
     *.cookiegigi.com {
       tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
