@@ -28,9 +28,9 @@ in {
   environment.etc."containers/systemd/hermes.container".text = ''
     [Unit]
     Description=Hermes Agent
-    After=network-online.target caddy-network.service podman-llama.service searxng.service
+    After=network-online.target caddy-network.service podman-llama.service searxng.service openfoodfacts-mcp.service
     Requires=caddy-network.service podman-llama.service
-    Wants=searxng.service
+    Wants=searxng.service openfoodfacts-mcp.service
     RequiresMountsFor=/persist/hermes
 
     [Container]

@@ -13,6 +13,9 @@ if model.get("default") in ("Qwen3.5-4B-Q6_K", "Qwen_Qwen3.5-9B-Q4_K_M"):
     model["default"] = "Ornith-1.5-9B-Q5_K_M"
 config.setdefault("web", {}).update(search_backend="searxng", keyless_fallback=False)
 config.setdefault("image_gen", {})["provider"] = "comfyui-local"
+config.setdefault("mcp_servers", {}).setdefault("openfoodfacts", {}).update(
+    url="http://openfoodfacts-mcp:3010/mcp", enabled=True
+)
 plugins = config.setdefault("plugins", {})
 enabled = plugins.setdefault("enabled", [])
 if "comfyui-local" not in enabled:

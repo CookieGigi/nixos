@@ -39,6 +39,23 @@
       }
     ]}
   '';
+  mcpEnv = pkgs.writeText "open-webui-mcp.env" ''
+    TOOL_SERVER_CONNECTIONS=${builtins.toJSON [
+      {
+        url = "http://openfoodfacts-mcp:3010/mcp";
+        path = "";
+        type = "mcp";
+        auth_type = "none";
+        key = "";
+        config.enable = true;
+        info = {
+          id = "openfoodfacts";
+          name = "Open Food Facts";
+          description = "Read-only food product search, barcode lookup and comparison";
+        };
+      }
+    ]}
+  '';
 in {
   # Generate the signing key once. Keeping it outside the container data prevents
   # image updates from invalidating existing Open WebUI sessions.
@@ -62,7 +79,7 @@ in {
   environment.etc."containers/systemd/open-webui.container".text = ''
     [Unit]
     Description=Open WebUI
-    After=network-online.target caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service docling.service open-webui-secret.service
+    After=network-online.target caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service docling.service openfoodfacts-mcp.service open-webui-secret.service
     Requires=caddy-network.service podman-llama.service speaches.service speaches-model-download.service searxng.service docling.service open-webui-secret.service
     RequiresMountsFor=/persist/open-webui
 
@@ -77,6 +94,7 @@ in {
     EnvironmentFile=/persist/open-webui/open-webui.env
     EnvironmentFile=/run/secrets/open-webui-oidc-env
     EnvironmentFile=${comfyuiEnv}
+    EnvironmentFile=${mcpEnv}
     Environment=ENABLE_OLLAMA_API=False
     Environment=ENABLE_OPENAI_API=True
     Environment=OPENAI_API_BASE_URLS=http://llama:8080/v1

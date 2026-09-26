@@ -14,6 +14,7 @@
     ./containers/llama
     ./containers/speaches
     ./containers/docling
+    ./containers/openfoodfacts-mcp
     ./containers/open-webui
     ./containers/searxng
     ./containers/hermes
