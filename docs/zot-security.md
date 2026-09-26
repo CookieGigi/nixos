@@ -54,6 +54,19 @@ namespace mapping. No credential is embedded in the Nix store. Rotating the SOPS
 entry requires an explicit Zot restart to refresh its bind mount; Quadlet units
 do not use SOPS `restartUnits` here.
 
+To replace a forgotten or compromised publisher password, run from the repository
+root with the SOPS key available:
+
+```sh
+nix run path:.#bootstrap-zot -- --rotate
+```
+
+This requires an existing `zot-htpasswd` entry and prompts twice for its replacement
+password, preserving other secrets. Save the new password in your password manager.
+Deploy the updated encrypted secrets with an approved server rebuild, then restart
+`zot.service`. The old password remains active until the deployed secret and running
+container are refreshed. Log in again with Podman to replace cached credentials.
+
 ## Verify Authorization
 
 On the server, test the direct loopback path, not just Caddy:

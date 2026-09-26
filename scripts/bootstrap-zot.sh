@@ -14,7 +14,12 @@ die() {
   exit 1
 }
 
-[[ $# == 0 ]] || die 'Usage: nix run path:.#bootstrap-zot (from the repository root)'
+rotate=false
+if [[ $# == 1 && "$1" == --rotate ]]; then
+  rotate=true
+elif [[ $# != 0 ]]; then
+  die 'Usage: nix run path:.#bootstrap-zot [-- --rotate] (from the repository root)'
+fi
 secrets=secrets/secrets.yaml
 [[ -f .sops.yaml && -f "$secrets" && ! -L "$secrets" ]] ||
   die 'Run from the repository root; .sops.yaml and a regular secrets/secrets.yaml are required.'
@@ -44,9 +49,10 @@ cp -- "$secrets" "$encrypted_tmp"
 original_checksum=$(sha256sum < "$encrypted_tmp")
 if ! {
   sops --decrypt --input-type yaml --output-type json "$encrypted_tmp" |
-    jq -e 'type == "object" and (has("zot-htpasswd") | not)' >/dev/null
+    jq -e --argjson rotate "$rotate" \
+      'type == "object" and (has("zot-htpasswd") == $rotate)' >/dev/null
 } 2>/dev/null; then
-  die 'Cannot decrypt a secrets object without an existing zot-htpasswd key; refusing to continue.'
+  die 'Cannot decrypt secrets or key state is wrong: use --rotate only when zot-htpasswd already exists.'
 fi
 
 # Unset first so inherited exported variables cannot leak the password to children.
@@ -80,4 +86,4 @@ unset password confirmation
   die 'The secrets file changed during bootstrap; refusing to replace it.'
 mv -fT -- "$encrypted_tmp" "$secrets"
 encrypted_tmp=
-printf '%s\n' 'Added encrypted zot-htpasswd for caddy-publisher to secrets/secrets.yaml. No services were activated.' >&2
+printf '%s\n' 'Saved encrypted zot-htpasswd for caddy-publisher to secrets/secrets.yaml. No services were activated.' >&2
