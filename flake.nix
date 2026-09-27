@@ -44,6 +44,8 @@
     };
 
     devenv.url = "github:cachix/devenv/v2.2.2";
+
+    quadlet-nix.url = "github:SEIAROTg/quadlet-nix";
   };
 
   outputs = {
@@ -58,6 +60,7 @@
     pixie-sddm,
     git-hooks,
     nixvim,
+    quadlet-nix,
     ...
   } @ inputs: {
     checks.x86_64-linux.pre-commit-check = git-hooks.lib.x86_64-linux.run {
@@ -126,6 +129,7 @@
           nixos-hardware.nixosModules.msi-b550-tomahawk
           nixos-hardware.nixosModules.common-pc-ssd
           sops-nix.nixosModules.sops
+          quadlet-nix.nixosModules.quadlet
         ];
       };
 
