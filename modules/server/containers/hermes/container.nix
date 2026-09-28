@@ -25,40 +25,40 @@
   '';
   workflow = pkgs.writeText "hermes-comfyui-workflow.json" (builtins.toJSON (import ../open-webui/comfyui-workflow.nix));
 in {
-  environment.etc."containers/systemd/hermes.container".text = ''
-    [Unit]
-    Description=Hermes Agent
-    After=network-online.target caddy-network.service podman-llama.service searxng.service openfoodfacts-mcp.service
-    Requires=caddy-network.service podman-llama.service
-    Wants=searxng.service openfoodfacts-mcp.service
-    RequiresMountsFor=/persist/hermes
-
-    [Container]
-    Image=docker.io/nousresearch/hermes-agent:latest
-    ContainerName=hermes
-    Network=caddy.network
-    Network=signal-cli.network
-    Volume=/persist/hermes:/opt/data
-    Volume=${./image-gen}:/opt/data/plugins/image_gen/comfyui-local:ro
-    Volume=${workflow}:/opt/data/comfyui-workflow.json:ro
-    Environment=HERMES_UID=409
-    Environment=HERMES_GID=409
-    Environment=HERMES_DASHBOARD=1
-    Environment=HERMES_GATEWAY_BOOTSTRAP_STATE=running
-    Environment=TZ=Europe/Paris
-    Environment=SEARXNG_URL=http://searxng:8080
-    Environment=COMFYUI_URL=http://192.168.1.14:8188
-    EnvironmentFile=/run/secrets/hermes-dashboard-env
-    Exec=gateway run
-
-    [Service]
-    # Container-writable config must never be processed with host root privileges.
-    ExecStartPre=${pkgs.util-linux}/bin/setpriv --reuid=409 --regid=409 --clear-groups --no-new-privs ${seedConfig}
-    UMask=0077
-    Restart=always
-    RestartSec=5
-
-    [Install]
-    WantedBy=multi-user.target
-  '';
+  virtualisation.quadlet.containers.hermes = {
+    unitConfig = {
+      Description = "Hermes Agent";
+      After = ["network-online.target" "caddy-network.service" "podman-llama.service" "searxng.service" "openfoodfacts-mcp.service"];
+      Requires = ["caddy-network.service" "podman-llama.service"];
+      Wants = ["searxng.service" "openfoodfacts-mcp.service"];
+      RequiresMountsFor = "/persist/hermes";
+    };
+    containerConfig = {
+      image = "docker.io/nousresearch/hermes-agent:latest";
+      name = "hermes";
+      networks = ["caddy.network" "signal-cli.network"];
+      volumes = [
+        "/persist/hermes:/opt/data"
+        "${./image-gen}:/opt/data/plugins/image_gen/comfyui-local:ro"
+        "${workflow}:/opt/data/comfyui-workflow.json:ro"
+      ];
+      environments = {
+        HERMES_UID = "409";
+        HERMES_GID = "409";
+        HERMES_DASHBOARD = "1";
+        HERMES_GATEWAY_BOOTSTRAP_STATE = "running";
+        TZ = "Europe/Paris";
+        SEARXNG_URL = "http://searxng:8080";
+        COMFYUI_URL = "http://192.168.1.14:8188";
+      };
+      environmentFiles = ["/run/secrets/hermes-dashboard-env"];
+      exec = "gateway run";
+    };
+    serviceConfig = {
+      # Container-writable config must never be processed with host root privileges.
+      ExecStartPre = "${pkgs.util-linux}/bin/setpriv --reuid=409 --regid=409 --clear-groups --no-new-privs ${seedConfig}";
+      UMask = "0077";
+      RestartSec = 5;
+    };
+  };
 }

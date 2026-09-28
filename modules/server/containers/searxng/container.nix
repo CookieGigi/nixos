@@ -35,30 +35,29 @@ in {
     '';
   };
 
-  environment.etc."containers/systemd/searxng.container".text = ''
-    [Unit]
-    Description=SearXNG private meta-search service
-    After=network-online.target caddy-network.service searxng-secret.service
-    Requires=caddy-network.service searxng-secret.service
-    RequiresMountsFor=/persist/searxng
-
-    [Container]
-    Image=docker.io/searxng/searxng:latest
-    ContainerName=searxng
-    Network=caddy.network
-    User=412
-    Group=412
-    Volume=${settings}:/etc/searxng/settings.yml:ro
-    Volume=/persist/searxng:/var/cache/searxng
-    EnvironmentFile=/persist/searxng/searxng.env
-    Environment=TZ=Europe/Paris
-
-    [Service]
-    UMask=0077
-    Restart=always
-    RestartSec=5
-
-    [Install]
-    WantedBy=multi-user.target
-  '';
+  virtualisation.quadlet.containers.searxng = {
+    unitConfig = {
+      Description = "SearXNG private meta-search service";
+      After = ["network-online.target" "caddy-network.service" "searxng-secret.service"];
+      Requires = ["caddy-network.service" "searxng-secret.service"];
+      RequiresMountsFor = "/persist/searxng";
+    };
+    containerConfig = {
+      image = "docker.io/searxng/searxng:latest";
+      name = "searxng";
+      networks = ["caddy.network"];
+      user = "412";
+      group = "412";
+      volumes = [
+        "${settings}:/etc/searxng/settings.yml:ro"
+        "/persist/searxng:/var/cache/searxng"
+      ];
+      environmentFiles = ["/persist/searxng/searxng.env"];
+      environments.TZ = "Europe/Paris";
+    };
+    serviceConfig = {
+      UMask = "0077";
+      RestartSec = 5;
+    };
+  };
 }

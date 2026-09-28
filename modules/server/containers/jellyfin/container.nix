@@ -4,34 +4,31 @@
       [Network]
       NetworkName=jellyfin
     '';
+  };
 
-    "containers/systemd/jellyfin.container".text = ''
-      [Unit]
-      Description=Jellyfin media server
-      Wants=network-online.target
-      After=network-online.target
-      RequiresMountsFor=/persist/jellyfin /media/videos /media/music
-
-      [Container]
-      Image=docker.io/jellyfin/jellyfin:latest
-      ContainerName=jellyfin
-      Network=jellyfin.network
-      User=407
-      Group=200
-      Volume=/persist/jellyfin/config:/config
-      Volume=/persist/jellyfin/cache:/cache
-      Volume=/media/videos:/media/videos:ro
-      Volume=/media/music:/media/music:ro
-      Environment=TZ=Europe/Paris
-      DropCapability=all
-      NoNewPrivileges=true
-
-      [Service]
-      Restart=always
-      RestartSec=5
-
-      [Install]
-      WantedBy=multi-user.target
-    '';
+  virtualisation.quadlet.containers.jellyfin = {
+    unitConfig = {
+      Description = "Jellyfin media server";
+      Wants = ["network-online.target"];
+      After = ["network-online.target"];
+      RequiresMountsFor = "/persist/jellyfin /media/videos /media/music";
+    };
+    containerConfig = {
+      image = "docker.io/jellyfin/jellyfin:latest";
+      name = "jellyfin";
+      networks = ["jellyfin.network"];
+      user = "407";
+      group = "200";
+      volumes = [
+        "/persist/jellyfin/config:/config"
+        "/persist/jellyfin/cache:/cache"
+        "/media/videos:/media/videos:ro"
+        "/media/music:/media/music:ro"
+      ];
+      environments.TZ = "Europe/Paris";
+      dropCapabilities = ["all"];
+      noNewPrivileges = true;
+    };
+    serviceConfig.RestartSec = 5;
   };
 }
