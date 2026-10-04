@@ -30,5 +30,6 @@
     ./containers/paperless
     ./containers/jellyfin
     ./containers/wger
+    ./containers/minecraft
   ];
 }
