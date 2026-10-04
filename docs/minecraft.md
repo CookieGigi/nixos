@@ -69,27 +69,49 @@ heap without checking what the AI and media containers are using.
 
 ## Mods
 
-Mods are declared in `MODRINTH_PROJECTS`, one slug per line:
+Mods are declared in `MODRINTH_PROJECTS` as a comma-separated list of Modrinth
+slugs:
 
 ```nix
-MODRINTH_PROJECTS = "lithium\nproject-slug\nanother-slug";
+MODRINTH_PROJECTS = lib.concatStringsSep "," [
+  "lithium"
+  "ai-improvements"
+  "neruina"
+  "zfastnoise"
+  "adaptive-performance-tweaks"
+  "clumps"
+  "chunky"
+];
 ```
 
-Only `lithium` is installed by default. It optimizes tick and chunk handling
-without changing gameplay. The image resolves each slug against the NeoForge
-loader and drops the jar into `/data/mods`; entries removed
-from the list are deleted from the mods directory on the next start. A slug that
-has no compatible NeoForge build fails startup unless it is marked optional with
-a trailing `?`, for example `bluemap?`. Pin a build with `slug:version` or
-`slug:release` when a newer one would break the world.
+The image resolves each slug against the NeoForge loader and drops the jar into
+`/data/mods`; entries removed from the list are deleted from the mods directory
+on the next start. A slug that has no compatible NeoForge build fails startup
+unless it is marked optional with a trailing `?`, for example `bluemap?`. Pin a
+build with `slug:version` or `slug:release` when a newer one would break the
+world.
+
+| Mod | Side | Purpose |
+| --- | --- | --- |
+| `lithium` | both | Tick, physics and chunk handling baseline |
+| `ai-improvements` | server | Cheaper entity AI pathfinding |
+| `neruina` | both | Entity ticking fixes for mob grinders |
+| `zfastnoise` | both | Faster worldgen noise |
+| `adaptive-performance-tweaks` | server | Server tuning knobs; no automatic gain |
+| `clumps` | both | Merges XP orbs, so fewer entities tick |
+| `chunky` | both | Pregenerates the world to avoid exploration lag |
+
+`clumps` and `adaptive-performance-tweaks` slightly change behaviour: XP orbs
+merge into fewer entities, and the tuning knobs can be left at their defaults.
+Keep every player on the same set.
 
 Both players need the same Minecraft version, the same NeoForge version and the
 same server-side mods on their clients. Client-only mods are not needed on the
 server. Manual `.jar` files in `/persist/minecraft/data/mods` also work, but the
 Modrinth list is easier to keep in sync between both machines.
 
-Lithium is also available on the players' clients, but only the server copy
-affects server performance; installing it on both is harmless.
+These mods are server-side; the players only need the same Minecraft and
+NeoForge versions plus the mods marked `both` above.
 
 `UPDATE_ENABLED=FALSE` keeps the image from upgrading the game on start. An
 unattended upgrade would break world and mod compatibility, so version changes

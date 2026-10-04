@@ -1,4 +1,4 @@
-_: let
+{lib, ...}: let
   # JVM heap. The Fabric server needs headroom above the heap for metaspace,
   # direct buffers and world generation, hence the separate cgroup limit.
   # Killing the server mid-write risks a corrupted world, so keep the limit
@@ -34,9 +34,17 @@ in {
         # Bump both together after checking maven.neoforged.net.
         VERSION = "26.2";
         NEOFORGE_VERSION = "26.2.0.88";
-        # Lithium only optimizes tick and chunk performance; it does not change
-        # gameplay. One Modrinth slug per line.
-        MODRINTH_PROJECTS = "lithium";
+        # Server-side performance mods, comma separated Modrinth slugs. Lithium is the
+        # baseline; the rest target entity AI, ticking, worldgen and tuning.
+        MODRINTH_PROJECTS = lib.concatStringsSep "," [
+          "lithium"
+          "ai-improvements"
+          "neruina"
+          "zfastnoise"
+          "adaptive-performance-tweaks"
+          "clumps"
+          "chunky"
+        ];
         # Auto-update would move the game version and break world and mod
         # compatibility, so upgrades stay a deliberate rebuild.
         UPDATE_ENABLED = "FALSE";
