@@ -5,12 +5,14 @@
 #   - "SSH key - id_ed25519"        private key as attachment (exact bytes)
 #   - "SSH public keys"            text of all ~/.ssh/*.pub
 #   - "GPG secret keys"            armored export (passphrase-protected)
+#   - "GPG key passphrase"         the passphrase itself (typed hidden, verified)
 #   - "GPG public keys"            armored export
 #   - "GPG revocation certs"       attachments from ~/.gnupg/openpgp-revocs.d
 #   - "pass - <entry>"             one login item per password-store entry
 #
-# Run interactively after `bwu` (unlocked vault). GPG export and `pass show`
-# may prompt (key passphrase / pinentry). Secret values are never printed,
+# Run interactively after `bwu` (unlocked vault). The GPG passphrase is read
+# hidden, verified against the primary key, and exported with it; `pass show`
+# may prompt if the gpg-agent cache is cold. Secret values are never printed,
 # never passed as command-line arguments — only stdin pipes and temp files
 # (0700, wiped on exit).
 #
@@ -166,14 +168,42 @@ if compgen -G "$HOME/.ssh/*.pub" >/dev/null; then
 fi
 
 # ── GPG ─────────────────────────────────────────────────────────────
-fps=$(gpg --list-secret-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
-if [[ -n "$fps" ]]; then
-  echo "GPG: exporting secret keys (pinentry may ask for the key passphrase)…"
-  gpg --armor --export-secret-keys >"$tmp/gpg-secret-keys.asc"
+primary_fpr=$(gpg --list-secret-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
+if [[ -n "$primary_fpr" ]]; then
+  printf 'GPG key passphrase (stored as a BW item; input hidden): '
+  read -rs gpg_pw
+  printf '\n'
+  [[ -n "$gpg_pw" ]] || die "empty passphrase — aborting"
+  printf 'Confirm passphrase: '
+  read -rs gpg_pw2
+  printf '\n'
+  [[ "$gpg_pw" == "$gpg_pw2" ]] || die "passphrases differ — aborting"
+  unset gpg_pw2
+  printf '%s\n' "$gpg_pw" >"$tmp/gpg-passphrase.txt"
+
+  # Verify the entered passphrase against the primary key. Runs before any
+  # agent cache is warmed, so this is a real check; abort without storing
+  # anything if it fails.
+  if ! gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
+    --export-secret-keys "$primary_fpr" <"$tmp/gpg-passphrase.txt" >/dev/null 2>&1; then
+    unset gpg_pw
+    die "passphrase failed verification against $primary_fpr — nothing stored"
+  fi
+  echo "  GPG: passphrase verified against the primary key"
+
+  # Export all secret keys with it; if a second key uses a different
+  # passphrase, fall back to pinentry per key.
+  if ! gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
+    --export-secret-keys <"$tmp/gpg-passphrase.txt" >"$tmp/gpg-secret-keys.asc" 2>/dev/null; then
+    echo "  GPG: not every key shares this passphrase — pinentry will ask per key"
+    gpg --armor --export-secret-keys >"$tmp/gpg-secret-keys.asc"
+  fi
+  unset gpg_pw
+
   {
     echo "Armored export of all secret keys from xps. Stays passphrase-protected:"
-    echo "without the GPG key passphrase this file is useless."
-    echo "Primary fingerprint: $fps"
+    echo "the passphrase is in the 'GPG key passphrase' item."
+    echo "Primary fingerprint: $primary_fpr"
     echo
     echo "Restore:"
     echo "  # save the attachment as gpg-secret-keys.asc, then:"
@@ -182,6 +212,15 @@ if [[ -n "$fps" ]]; then
   } >"$tmp/notes.txt"
   upsert_note "GPG secret keys" "$tmp/notes.txt"
   ensure_attachment "$tmp/gpg-secret-keys.asc" "GPG secret keys"
+
+  {
+    echo "Passphrase protecting the GPG secret keys (see 'GPG secret keys')"
+    echo "and the live password-store on xps. Needed after gpg --import"
+    echo "and for reading pass entries."
+    echo
+    cat "$tmp/gpg-passphrase.txt"
+  } >"$tmp/notes.txt"
+  upsert_note "GPG key passphrase" "$tmp/notes.txt"
 
   gpg --armor --export >"$tmp/gpg-public-keys.asc"
   {
@@ -227,5 +266,5 @@ while IFS= read -r entry; do
 done < <(find "$HOME/.password-store" -name '*.gpg' -printf '%P\n' | sed 's/\.gpg$//')
 
 echo
-echo "Done. Still only in your head: the GPG key passphrase and the BW master"
-echo "password — consider a manual BW item for the GPG passphrase."
+echo "Done. The only secret left exclusively in your head is the BW master"
+echo "password — everything else is now recoverable from the vault."
