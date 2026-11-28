@@ -1,4 +1,11 @@
 {pkgs, ...}: let
+  # quickshell with Qt 6.12 text-input-v3 bookkeeping warnings dropped:
+  # a layer window hiding with a focused text field loses its wl_surface
+  # first, so QtWayland keeps the dead surface as "focused" and warns on
+  # every later enable. Typing is unaffected. (See niri/config.kdl and
+  # greetd/niri-greeter.kdl for the shell launch sites.)
+  qs = "${pkgs.quickshell}/bin/qs --log-rules qt.qpa.wayland.textinput.warning=false";
+
   # Locks only while running on battery; a no-op when plugged into AC.
   # Falls back to locking when no battery status can be read.
   idleLock = pkgs.writeShellScript "idle-lock" ''
@@ -15,7 +22,7 @@
     }
 
     if lock_on_battery; then
-      exec ${pkgs.quickshell}/bin/qs -n -c lockscreen
+      exec ${qs} -n -c lockscreen
     fi
   '';
 in {
@@ -31,7 +38,7 @@ in {
           command = "${idleLock}";
         }
       ];
-      events.before-sleep = "${pkgs.quickshell}/bin/qs -n -c lockscreen";
+      events.before-sleep = "${qs} -n -c lockscreen";
     };
   };
 

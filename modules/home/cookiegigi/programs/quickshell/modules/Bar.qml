@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import "../services"
 import "../widgets"
 import "../popups"
+import "../components"
 
 // Per-monitor bar: transparent top panel with pill widgets.
 // Each monitor gets its own instance via Variants.
@@ -30,79 +31,137 @@ Scope {
         color: "transparent"
         surfaceFormat.opaque: false
 
-        // Popups
-        AppLauncher {
+        // Popups: declared as components and instantiated lazily by
+        // PopupLoader on first open (kept alive afterwards). The loaders
+        // forward isOpen/title/controller, so PopupRegistry and widgets
+        // treat them exactly like direct popup declarations.
+        Component {
+            id: appLauncherComponent
+            AppLauncher {}
+        }
+        PopupLoader {
             id: appLauncher
+            popupComponent: appLauncherComponent
             screen: modelData
             anchorWidget: titleWidget
             alignment: "center"
         }
 
-        PowerMenu {
+        Component {
+            id: powerMenuComponent
+            PowerMenu {}
+        }
+        PopupLoader {
             id: powerMenu
+            popupComponent: powerMenuComponent
             screen: modelData
             anchorWidget: powerWidget
             alignment: "right"
         }
 
-        NetworkMenu {
+        Component {
+            id: networkMenuComponent
+            NetworkMenu {}
+        }
+        PopupLoader {
             id: networkMenu
+            popupComponent: networkMenuComponent
             screen: modelData
             anchorWidget: networkWidget
             alignment: "center"
         }
 
-        BluetoothMenu {
+        Component {
+            id: bluetoothMenuComponent
+            BluetoothMenu {}
+        }
+        PopupLoader {
             id: bluetoothMenu
+            popupComponent: bluetoothMenuComponent
             screen: modelData
             anchorWidget: bluetoothWidget
             alignment: "center"
         }
 
-        CalendarPopup {
+        Component {
+            id: calendarPopupComponent
+            CalendarPopup {}
+        }
+        PopupLoader {
             id: calendarPopup
+            popupComponent: calendarPopupComponent
             screen: modelData
             anchorWidget: clockWidget
             alignment: "left"
         }
 
-        PrayerPopup {
+        Component {
+            id: prayerPopupComponent
+            PrayerPopup {}
+        }
+        PopupLoader {
             id: prayerPopup
+            popupComponent: prayerPopupComponent
             screen: modelData
             anchorWidget: prayerWidget
             alignment: "left"
         }
 
-        MediaPopup {
+        Component {
+            id: mediaPopupComponent
+            MediaPopup {}
+        }
+        PopupLoader {
             id: mediaPopup
+            popupComponent: mediaPopupComponent
             screen: modelData
             anchorWidget: mediaWidget
             alignment: "center"
         }
 
-        VolumePopup {
+        Component {
+            id: volumePopupComponent
+            VolumePopup {}
+        }
+        PopupLoader {
             id: volumePopup
+            popupComponent: volumePopupComponent
             screen: modelData
             anchorWidget: volumeWidget
             alignment: "center"
         }
 
-        BrightnessPopup {
+        Component {
+            id: brightnessPopupComponent
+            BrightnessPopup {}
+        }
+        PopupLoader {
             id: brightnessPopup
+            popupComponent: brightnessPopupComponent
             screen: modelData
             anchorWidget: brightnessWidget
             alignment: "center"
         }
 
-        BatteryPopup {
+        Component {
+            id: batteryPopupComponent
+            BatteryPopup {}
+        }
+        PopupLoader {
             id: batteryPopup
+            popupComponent: batteryPopupComponent
             screen: modelData
             anchorWidget: batteryWidget
             alignment: "right"
         }
 
-        NotificationCenter {
+        Component {
+            id: notificationCenterComponent
+            NotificationCenter {}
+        }
+        PopupLoader {
             id: notificationCenter
+            popupComponent: notificationCenterComponent
             screen: modelData
             anchorWidget: notificationWidget
             alignment: "left"
