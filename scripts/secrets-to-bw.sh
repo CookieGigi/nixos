@@ -176,9 +176,10 @@ fi
 # different passphrases, so item names carry the keyid they unlock.
 store_keyid=$(tail -c 16 <"$HOME/.password-store/.gpg-id" 2>/dev/null || true)
 gpg_keys=$(gpg --list-secret-keys --with-colons | awk -F: '
-  $1=="sec"{state="sec"; uid=""}
-  state=="sec" && $1=="uid" && uid==""{uid=$10}
-  state=="sec" && $1=="fpr"{print $10"|"uid; state=""; uid=""}
+  $1=="sec"{uid="(no uid)"; wantfpr=1}
+  wantfpr==1 && $1=="fpr"{fpr=$10; wantfpr=2; next}
+  wantfpr==2 && $1=="uid"{uid=$10; print fpr"|"uid; wantfpr=0; next}
+  wantfpr==2 && $1=="ssb"{print fpr"|"uid; wantfpr=0; next}
 ')
 covered_keys=""
 while IFS='|' read -r fpr uid; do
