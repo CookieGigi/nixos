@@ -11,7 +11,7 @@
 - [ ] Long term: restic/btrbk snapshots to server `/backup` tier for automated 3-2-1
 
 ## optimization: fix first (active bugs)
-- [ ] Persist `/etc/machine-id` in `modules/common/core.nix` + one-time cleanup of ~11 GB orphaned journal dirs in `/persist/var/log/journal` (journal currently resets every boot; journald caps ineffective)
+- [x] Persist `/etc/machine-id` in `modules/common/core.nix` (both hosts) + `SystemMaxUse=2G` on xps — post-reboot ops left (per host): pre-seed `sudo cp /etc/machine-id /persist/etc/machine-id` **before first reboot**, then cleanup `sudo find /persist/var/log/journal -mindepth 1 -maxdepth 1 -type d ! -name "$(cat /etc/machine-id)" -exec rm -rf {} +` (10.4 GB / 618 dirs on xps)
 - [ ] Persist proton-drive CLI dirs (`~/.local/share/proton-drive-cli`, `~/.local/state/proton-drive-cli`) in `modules/home/cookiegigi/persistence-server.nix` (data currently wiped every reboot)
 - [ ] Set `mode = "0700"` on `.gnupg` and `.password-store` in `persistence-server.nix:14-15` (impermanence default 0755 breaks gpg/pass on server)
 - [ ] Guard `eval "$(devenv hook zsh)"` with `command -v` in `modules/home/cookiegigi/programs/zsh.nix:97` (devenv not installed on server → error in every shell)

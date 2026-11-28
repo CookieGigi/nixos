@@ -30,6 +30,12 @@
 
   environment.persistence."/persist" = {
     hideMounts = true;
+    files = [
+      # Stable machine-id so journald keeps one journal dir across
+      # reboots instead of one per boot (its vacuum only tracks the
+      # current machine-id, so orphaned dirs were never cleaned).
+      "/etc/machine-id"
+    ];
     directories = [
       "/etc/ssh"
       "/var/log"

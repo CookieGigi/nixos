@@ -12,6 +12,10 @@
   networking.hostName = "xps";
   networking.domain = "cookiegigi.com";
 
+  # Persistent journal cap — effective now that /etc/machine-id is persisted;
+  # journald's default (10% of /persist ≈ 95G) is far too generous here.
+  services.journald.settings.Journal.SystemMaxUse = "2G";
+
   # Optimus PRIME — Offload Mode
   services.xserver.videoDrivers = ["modesetting" "nvidia"];
 
