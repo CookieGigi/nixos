@@ -78,6 +78,8 @@
         # Session lives in the shell env only; `bw lock` or
         # `unset BW_SESSION` when done.
         bwu() { export BW_SESSION="$(bw unlock --raw)"; }
+        # Lock when done: invalidates the session and clears the env var.
+        bwl() { bw lock; unset BW_SESSION; }
 
         # ── Completion ──────────────────────────────────────────
         # Case-insensitive completion
