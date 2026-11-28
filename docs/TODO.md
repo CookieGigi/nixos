@@ -1,7 +1,3 @@
-## quickshell
-- [x] replace popup visibilty by loader
-- [ ] Popup wifi
-
 ## backup
 - [ ] Verify Filen upload of `Projects/proton-migration/proton-export-20261102-050513` (122G): run `find-missing.js`, compare file counts/checksums vs local; keep local copy until a second copy exists (server `/backup`)
 - [ ] Push un-remoted repos (`ai`, `agent-architect`, `distributed_learning`, `objectif-tcf`, `portfolio`, `proton-migration`), init git + push `chaos`, `homelab`, `blueprince`; commit+push dirty repos (`ChunkComparer`, `cv`, `DEV`, `without_ai`) and the `nixos` repo
