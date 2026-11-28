@@ -60,7 +60,11 @@ window-rule {
     clip-to-geometry true
 }
 
-spawn-at-startup "qs" "-c" "bar"
+// The --log-rules flag drops Qt 6.12 text-input-v3 bookkeeping warnings:
+// a layer window hiding with a focused text field (e.g. the launcher popup)
+// loses its wl_surface first, so QtWayland keeps the dead surface as
+// "focused" and warns on every later enable. Typing is unaffected.
+spawn-at-startup "qs" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-c" "bar"
 // Wallpaper + spinner while the session loads; the bar dismisses it over
 // IPC when it is up (see quickshell/shell.qml).
 spawn-at-startup "qs" "-c" "splash"
@@ -90,7 +94,7 @@ binds {
     Mod+Shift+B hotkey-overlay-title="Battery Popup" { spawn "qs" "-c" "bar" "ipc" "call" "battery" "toggle"; }
     Mod+Shift+Y hotkey-overlay-title="Prayer Times" { spawn "qs" "-c" "bar" "ipc" "call" "prayer" "toggle"; }
     // Screen locker: quickshell
-    Super+Alt+L { spawn "qs" "-n" "-c" "lockscreen"; }
+    Super+Alt+L { spawn "qs" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-n" "-c" "lockscreen"; }
 
     // Volume keys (PipeWire)
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.1+ -l 1.0"; }

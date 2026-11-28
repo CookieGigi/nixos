@@ -25,7 +25,9 @@ input {
     }
 }
 
-spawn-at-startup "@qs@" "-p" "@greeterConfig@"
+// --log-rules: Qt 6.12 text-input-v3 warns about a stale focused surface
+// after a layer window with a text field hides; typing is unaffected.
+spawn-at-startup "@qs@" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-p" "@greeterConfig@"
 spawn-at-startup "@swaybg@" "-i" "@wallpaper@" "-m" "fill"
 
 hotkey-overlay {

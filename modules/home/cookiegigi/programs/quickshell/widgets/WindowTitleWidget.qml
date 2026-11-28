@@ -75,8 +75,8 @@ Item {
                 family: Theme.fontFamily
                 pixelSize: Theme.pixelSize
             }
-            focus: visible
-            activeFocusOnTab: true
+            // Display-only mirror of the launcher's search text: no focus
+            // properties, so the bar surface never registers text input.
             cursorVisible: true
             horizontalAlignment: Text.AlignHCenter
 
