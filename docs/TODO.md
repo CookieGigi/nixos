@@ -1,13 +1,13 @@
 ## backup
 - [ ] Verify Filen upload of `Projects/proton-migration/proton-export-20261102-050513` (122G): run `find-missing.js`, compare file counts/checksums vs local; keep local copy until a second copy exists (server `/backup`)
 - [ ] Push un-remoted repos (`ai`, `agent-architect`, `distributed_learning`, `objectif-tcf`, `portfolio`, `proton-migration`), init git + push `chaos`, `homelab`, `blueprince`; commit+push dirty repos (`ChunkComparer`, `cv`, `DEV`, `without_ai`) and the `nixos` repo
-- [ ] Add backup tooling to flake: `age`, Filen CLI still missing (`bitwarden-cli` done — `modules/home/cookiegigi/programs/bitwarden.nix`)
-- [ ] Secrets → Bitwarden: tar+age archive of `.ssh`, `.gnupg`, `.password-store`, `.local/share/keyrings` (~150K) into Filen; Bitwarden secure note with passphrase + restore commands, separate notes for SSH pubkey + GPG revocation cert; test restore to `/tmp`
+- [x] Add backup tooling to flake: bitwarden-cli, age, filen-cli done (`modules/home/cookiegigi/programs/{bitwarden,backup}.nix`, filen-cli state persisted)
+- [ ] Secrets → Bitwarden: run `scripts/secrets-to-bw.sh` in a bwu-unlocked shell (SSH key + GPG secret/public keys + rev certs as BW items, pass entries as login items); configs/state via `scripts/config-to-filen.sh` → Filen `/backups/xps-config`; verify restore from BW + Filen — see `docs/backup-secrets.md`
 - [ ] Organize `Documents` + `Pictures` into `~/Sync/{documents,pictures}/` (identity/, admin/, couple/, obsidian/, inbox/); dedupe loose PDFs; point Filen two-way sync at `~/Sync` only — never live app data
 - [ ] Thunderbird: finish migrating local-only mail (`4wex219j.default/Mail`, 1.6G) to Posteo IMAP, then it leaves backup scope
 - [ ] Thunderbird: move saved passwords to Bitwarden + set primary password; export address books
 - [ ] Add weekly systemd timer: tar `.thunderbird` (exclude `*/ImapMail`, `global-messages-db.sqlite`, `cache2`) into `~/Sync/documents/`, run with TB closed
-- [ ] Firefox: install Bitwarden extension + migrate logins; rely on existing Sync — no `.mozilla` file backup needed
+- [ ] Firefox: migrate logins to Bitwarden (extension installed in `firefox.nix` — rebuild needed); rely on existing Sync — no `.mozilla` file backup needed
 - [ ] Long term: restic/btrbk snapshots to server `/backup` tier for automated 3-2-1
 
 ## optimization: fix first (active bugs)
