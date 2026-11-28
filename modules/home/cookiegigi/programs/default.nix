@@ -28,5 +28,6 @@
     ./gpg.nix
     ./neomutt.nix
     ./thunderbird.nix
+    ./bitwarden.nix
   ];
 }
