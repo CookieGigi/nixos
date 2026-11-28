@@ -29,5 +29,6 @@
     ./neomutt.nix
     ./thunderbird.nix
     ./bitwarden.nix
+    ./backup.nix
   ];
 }

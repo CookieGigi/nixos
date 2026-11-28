@@ -28,6 +28,8 @@ _: {
       ".copilot"
       # Stardew Valley (saves, SMAPI logs/config)
       ".config/StardewValley"
+      # Filen CLI credentials + session (backup uploads)
+      ".config/filen-cli"
     ];
   };
 }
