@@ -50,7 +50,7 @@ PopupBase {
                 readonly property real currentPosition: player.position
                 readonly property real currentVolume: player.volume
 
-                width: parent.width
+                width: playerList.width
                 implicitHeight: cardContent.implicitHeight + 16
                 color: isCurrent || cardMouse.containsMouse ? Theme.popupItemHover : "transparent"
                 radius: 6
