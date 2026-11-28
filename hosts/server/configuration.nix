@@ -12,6 +12,11 @@
   networking.hostName = "server";
   networking.domain = "cookiegigi.com";
 
+  # Stable machine-id on the ephemeral root — see hosts/xps/configuration.nix
+  # for why this must be a kernel param instead of an impermanence bind mount.
+  # Fresh ID: the old per-boot IDs only ever left orphaned journal dirs.
+  boot.kernelParams = ["systemd.machine_id=96a3a7f54e3880142336671b4e951837"];
+
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
   # on your system were taken. It‘s perfectly fine and recommended to leave

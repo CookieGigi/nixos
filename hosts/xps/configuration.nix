@@ -12,7 +12,17 @@
   networking.hostName = "xps";
   networking.domain = "cookiegigi.com";
 
-  # Persistent journal cap — effective now that /etc/machine-id is persisted;
+  # Stable machine-id on the ephemeral root. With a tmpfs / and systemd
+  # initrd, PID1 establishes the machine ID before any unit — including
+  # impermanence's bind mounts — can run, so the ID must come from the
+  # kernel command line. An impermanence `files` bind of /etc/machine-id
+  # cannot work here: PID1 overmounts /etc/machine-id in early boot
+  # (impermanence#229), the helper no-ops on the overmount and fails
+  # every live switch. This keeps journald to one stable
+  # /var/log/journal/<machine-id>/ dir so its vacuum/caps work again.
+  boot.kernelParams = ["systemd.machine_id=a96c400620f248e59e2accfa7652cac7"];
+
+  # Persistent journal cap — effective now that the machine-id is stable;
   # journald's default (10% of /persist ≈ 95G) is far too generous here.
   services.journald.settings.Journal.SystemMaxUse = "2G";
 
