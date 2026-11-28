@@ -71,6 +71,14 @@
         # the kernel keyring, which fails with EACCES on Linux 7.x.
         export PROTON_PASS_LINUX_KEYRING="dbus"
 
+        # ── Bitwarden CLI ───────────────────────────────────────
+        # `bwu` captures the session key straight into BW_SESSION via
+        # command substitution: the key never lands on the command
+        # line, so it cannot end up in ~/.zsh_history (persisted).
+        # Session lives in the shell env only; `bw lock` or
+        # `unset BW_SESSION` when done.
+        bwu() { export BW_SESSION="$(bw unlock --raw)"; }
+
         # ── Completion ──────────────────────────────────────────
         # Case-insensitive completion
         zstyle ':completion:*' matcher-list 'm:{a-z}={A-Z}' 'm:{A-Z}={a-z}'
