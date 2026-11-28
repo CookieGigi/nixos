@@ -75,7 +75,7 @@
         # Fingerprinting resistance
         "privacy.resistFingerprinting" = true;
 
-        # Password manager (disabled — using Proton Pass)
+        # Password manager (disabled — extensions handle it: Proton Pass + Bitwarden)
         "signon.rememberSignons" = false;
         "signon.autofillForms" = false;
 
@@ -109,6 +109,7 @@
         privacy-badger
         clearurls
         proton-pass
+        bitwarden
         multi-account-containers
         consent-o-matic
         port-authority
