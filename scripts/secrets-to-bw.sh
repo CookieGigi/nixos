@@ -198,10 +198,12 @@ $keyid ($fpr) — stored WITHOUT passphrase"
   fi
 
   # Protected keys go through pinentry. A successful export IS the
-  # verification: wrong passphrase or cancel fails it. For keys with an
-  # EMPTY passphrase, a plain Enter at the pinentry dialog is the answer.
+  # verification: wrong passphrase or cancel fails it. If NO dialog
+  # appears and the export fails instantly, the key is passphrase-less
+  # (agent-internal protection, GnuPG 2.4): set a real passphrase with
+  # `gpg --passwd <fpr>` and re-run this script.
   printf 'Key %s (%s):\n' "$keyid" "${uid:-no uid}"
-  printf '  pinentry will ask for the key passphrase — plain Enter if it has none\n'
+  printf '  pinentry will ask for the key passphrase\n'
   ok=0
   for _attempt in 1 2; do
     if gpg --armor --export-secret-keys "$fpr" >"$tmp/gpg-secret-$keyid.asc" 2>/dev/null; then
@@ -214,6 +216,7 @@ $keyid ($fpr) — stored WITHOUT passphrase"
   done
   if (( !ok )); then
     echo "  WARNING: could not export $keyid — key NOT covered by this backup"
+    echo "  (if no pinentry appeared: passphrase-less key — run gpg --passwd on it)"
     continue
   fi
   printf '  exported: %s\n' "$keyid"
@@ -319,5 +322,10 @@ while IFS= read -r entry; do
 done < <(find "$HOME/.password-store" -name '*.gpg' -printf '%P\n' | sed 's/\.gpg$//')
 
 echo
-echo "Done. The only secret left exclusively in your head is the BW master"
-echo "password — everything else is now recoverable from the vault."
+if [[ -n "$covered_keys" ]]; then
+  echo "Done. The only secret left exclusively in your head is the BW master"
+  echo "password — everything else is now recoverable from the vault."
+else
+  echo "Done, but NO GPG secret keys are covered — run 'gpg --passwd <fpr>'"
+  echo "on the keys (passphrase-less keys cannot be exported), then re-run."
+fi

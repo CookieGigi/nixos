@@ -17,7 +17,7 @@ Split model for the `backup` section of `docs/TODO.md`:
 ```zsh
 bwu                          # unlock the vault (session key → env only)
 scripts/secrets-to-bw.sh     # keys → BW items (pinentry per protected GPG key;
-                              #  plain Enter answers an empty-passphrase key)
+                              #  passphrase-less keys need `gpg --passwd` first)
 scripts/config-to-filen.sh   # config tar → ~/backups + Filen /backups/xps-config
 ```
 
