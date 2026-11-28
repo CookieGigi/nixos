@@ -157,7 +157,11 @@ for key in "$HOME"/.ssh/id_*; do
   ensure_attachment "$key" "SSH key - $(basename "$key")"
 done
 
-if compgen -G "$HOME/.ssh/*.pub" >/dev/null; then
+have_pub=0
+for f in "$HOME"/.ssh/*.pub; do
+  [[ -f "$f" ]] && have_pub=1
+done
+if ((have_pub)); then
   cat "$HOME"/.ssh/*.pub >"$tmp/pubkeys.txt"
   {
     echo "Authorized public keys (all ~/.ssh/*.pub)."
@@ -232,7 +236,11 @@ if [[ -n "$primary_fpr" ]]; then
   ensure_attachment "$tmp/gpg-public-keys.asc" "GPG public keys"
 fi
 
-if compgen -G "$HOME/.gnupg/openpgp-revocs.d/*.rev" >/dev/null; then
+have_rev=0
+for rev in "$HOME/.gnupg/openpgp-revocs.d"/*.rev; do
+  [[ -f "$rev" ]] && have_rev=1
+done
+if ((have_rev)); then
   {
     echo "Revocation certificates from xps (~/.gnupg/openpgp-revocs.d)."
     echo "WARNING: importing one permanently revokes the key — only do it"
@@ -242,6 +250,7 @@ if compgen -G "$HOME/.gnupg/openpgp-revocs.d/*.rev" >/dev/null; then
   } >"$tmp/notes.txt"
   upsert_note "GPG revocation certs" "$tmp/notes.txt"
   for rev in "$HOME/.gnupg/openpgp-revocs.d"/*.rev; do
+    [[ -f "$rev" ]] || continue
     ensure_attachment "$rev" "GPG revocation certs"
   done
 fi
