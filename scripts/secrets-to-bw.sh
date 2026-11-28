@@ -5,16 +5,19 @@
 #   - "SSH key - id_ed25519"        private key as attachment (exact bytes)
 #   - "SSH public keys"            text of all ~/.ssh/*.pub
 #   - "GPG secret keys"            armored export, one attachment per key
-#   - "GPG key passphrase - <keyid>"  one passphrase item per secret key
+#   - "GPG key passphrase - <keyid>"  per-key passphrase item (only for
+#                                  passphrase-protected keys; passphrase-less
+#                                  keys export with no prompt, no item)
 #   - "GPG public keys"            armored export
 #   - "GPG revocation certs"       attachments from ~/.gnupg/openpgp-revocs.d
 #   - "pass - <entry>"             one login item per password-store entry
 #
-# Run interactively after `bwu` (unlocked vault). Each GPG key's passphrase
-# is read hidden and verified against that key (two attempts, empty skips
-# the key); `pass show` may prompt if the gpg-agent cache is cold. Secret
-# values are never printed, never passed as command-line arguments — only
-# stdin pipes and temp files (0700, wiped on exit).
+# Run interactively after `bwu` (unlocked vault). Each protected GPG key is
+# exported through pinentry — plain Enter answers an empty-passphrase key —
+# and a matching 'GPG key passphrase - <keyid>' item records the passphrase
+# (or its absence). `pass show` may prompt if the gpg-agent cache is cold.
+# Secret values are never printed, never passed as command-line arguments —
+# only stdin pipes and temp files (0700, wiped on exit).
 #
 # Configs/state (ssh config, known_hosts, gnupg pubring/trustdb, keyrings)
 # go to Filen instead: scripts/config-to-filen.sh.
@@ -185,50 +188,71 @@ covered_keys=""
 while IFS='|' read -r fpr uid; do
   [[ -n "$fpr" ]] || continue
   keyid=$(printf '%s' "$fpr" | tail -c 16)
-  printf 'GPG passphrase for key %s (%s) — hidden, empty to skip: ' "$keyid" "${uid:-no uid}"
-  read -rs gpg_pw </dev/tty
-  printf '\n'
-  [[ -n "$gpg_pw" ]] || {
-    echo "  skipped: $keyid"
+
+  # Truly unprotected keys export silently under --batch (pinentry forbidden).
+  if gpg --batch --armor --export-secret-keys "$fpr" >"$tmp/gpg-secret-$keyid.asc" 2>/dev/null; then
+    echo "  exported without passphrase: $keyid"
+    covered_keys="$covered_keys
+$keyid ($fpr) — stored WITHOUT passphrase"
     continue
-  }
-  printf '%s\n' "$gpg_pw" >"$tmp/gpg-passphrase.txt"
+  fi
+
+  # Protected keys go through pinentry. A successful export IS the
+  # verification: wrong passphrase or cancel fails it. For keys with an
+  # EMPTY passphrase, a plain Enter at the pinentry dialog is the answer.
+  printf 'Key %s (%s):\n' "$keyid" "${uid:-no uid}"
+  printf '  pinentry will ask for the key passphrase — plain Enter if it has none\n'
   ok=0
   for _attempt in 1 2; do
-    if gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
-      --export-secret-keys "$fpr" <"$tmp/gpg-passphrase.txt" >/dev/null 2>&1; then
+    if gpg --armor --export-secret-keys "$fpr" >"$tmp/gpg-secret-$keyid.asc" 2>/dev/null; then
       ok=1
       break
     fi
-    printf '  verification failed — retry, hidden (empty to skip): '
-    read -rs gpg_pw </dev/tty
-    printf '\n'
-    [[ -n "$gpg_pw" ]] || break
-    printf '%s\n' "$gpg_pw" >"$tmp/gpg-passphrase.txt"
+    printf '  export failed — retry via pinentry? (y/N): '
+    read -r retry </dev/tty
+    [[ "$retry" == y* ]] || break
   done
-  unset gpg_pw
   if (( !ok )); then
-    echo "  WARNING: no verified passphrase for $keyid — key NOT covered by this backup"
+    echo "  WARNING: could not export $keyid — key NOT covered by this backup"
     continue
   fi
-  gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
-    --export-secret-keys "$fpr" <"$tmp/gpg-passphrase.txt" >"$tmp/gpg-secret-$keyid.asc"
-  {
-    echo "Passphrase for GPG key $fpr"
-    echo "uid: ${uid:-unknown}"
-    [[ "$keyid" == "$store_keyid" ]] && echo "This key protects the live password-store (pass)."
-    echo
-    cat "$tmp/gpg-passphrase.txt"
-  } >"$tmp/notes.txt"
-  upsert_note "GPG key passphrase - $keyid" "$tmp/notes.txt"
+  printf '  exported: %s\n' "$keyid"
   covered_keys="$covered_keys
 $keyid ($fpr)"
+
+  # Record the passphrase (or its absence) for disaster recovery.
+  printf 'Does key %s have a passphrase to store? (y/N): ' "$keyid"
+  read -r wants_store </dev/tty
+  if [[ "$wants_store" == y* ]]; then
+    printf 'Passphrase (hidden): '
+    read -rs gpg_pw </dev/tty
+    printf '\n'
+    {
+      echo "Passphrase for GPG key $fpr"
+      echo "uid: ${uid:-unknown}"
+      [[ "$keyid" == "$store_keyid" ]] && echo "This key protects the live password-store (pass)."
+      echo
+      printf '%s\n' "$gpg_pw"
+    } >"$tmp/notes.txt"
+    unset gpg_pw
+  else
+    {
+      echo "GPG key $fpr has NO passphrase — pinentry prompts are answered"
+      echo "with a plain Enter."
+      echo "uid: ${uid:-unknown}"
+      [[ "$keyid" == "$store_keyid" ]] && echo "This key protects the live password-store (pass)."
+    } >"$tmp/notes.txt"
+  fi
+  upsert_note "GPG key passphrase - $keyid" "$tmp/notes.txt"
 done <<<"$gpg_keys"
 
 if [[ -n "$covered_keys" ]]; then
   {
     echo "Armored secret-key exports from xps, one attachment per key."
-    echo "Each export stays protected by its key's passphrase (see the"
+    echo "Keys marked 'WITHOUT passphrase' were stored unprotected on the"
+    echo "source machine: their attachment holds usable private key material,"
+    echo "and the vault's zero-knowledge encryption is its only at-rest"
+    echo "protection. Passphrase-protected keys stay protected (see the"
     echo "'GPG key passphrase - <keyid>' items)."
     echo "Covered keys:"
     printf '%s\n' "$covered_keys" | sed '/^$/d'

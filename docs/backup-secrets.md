@@ -5,8 +5,8 @@ Split model for the `backup` section of `docs/TODO.md`:
 - **Keys → Bitwarden items.** Each secret is a proper vault item:
   `SSH key - id_ed25519` (private key as attachment), `SSH public keys`,
   `GPG secret keys` (armored export, one attachment per key),
-  `GPG key passphrase - <keyid>` (one per secret key, each verified against
-  its key), `GPG public keys`, `GPG revocation certs` (attachments), and one
+  `GPG key passphrase - <keyid>` (only for passphrase-protected keys —
+  passphrase-less keys export without a prompt and get no item), `GPG public keys`, `GPG revocation certs` (attachments), and one
   login item per password-store entry (`pass - <path>`).
 - **Config/state → Filen.** `ssh/` (config, known_hosts), `gnupg/`
   (gpg.conf, gpg-agent.conf, pubring.kbx, trustdb.gpg, crls.d), `keyrings/`
@@ -16,7 +16,8 @@ Split model for the `backup` section of `docs/TODO.md`:
 
 ```zsh
 bwu                          # unlock the vault (session key → env only)
-scripts/secrets-to-bw.sh     # keys → BW items (per-key GPG passphrases, hidden+verified)
+scripts/secrets-to-bw.sh     # keys → BW items (pinentry per protected GPG key;
+                              #  plain Enter answers an empty-passphrase key)
 scripts/config-to-filen.sh   # config tar → ~/backups + Filen /backups/xps-config
 ```
 
@@ -30,7 +31,7 @@ From the Bitwarden web vault or CLI:
 1. **SSH**: download attachment `id_ed25519` from `SSH key - id_ed25519`
    → `chmod 600 ~/.ssh/id_ed25519`
 2. **GPG**: download the `gpg-secret-<keyid>.asc` attachment →
-   `gpg --import`; each key's passphrase is in the matching
+   `gpg --import`; if the key has a passphrase, it's in the matching
    `GPG key passphrase - <keyid>` item
 3. **pass**: `bw get password "pass - mail/posteo"`
 
