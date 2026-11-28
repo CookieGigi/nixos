@@ -4,17 +4,17 @@
 # Items created/updated (idempotent, matched by exact name):
 #   - "SSH key - id_ed25519"        private key as attachment (exact bytes)
 #   - "SSH public keys"            text of all ~/.ssh/*.pub
-#   - "GPG secret keys"            armored export (passphrase-protected)
-#   - "GPG key passphrase"         the passphrase itself (typed hidden, verified)
+#   - "GPG secret keys"            armored export, one attachment per key
+#   - "GPG key passphrase - <keyid>"  one passphrase item per secret key
 #   - "GPG public keys"            armored export
 #   - "GPG revocation certs"       attachments from ~/.gnupg/openpgp-revocs.d
 #   - "pass - <entry>"             one login item per password-store entry
 #
-# Run interactively after `bwu` (unlocked vault). The GPG passphrase is read
-# hidden, verified against the primary key, and exported with it; `pass show`
-# may prompt if the gpg-agent cache is cold. Secret values are never printed,
-# never passed as command-line arguments — only stdin pipes and temp files
-# (0700, wiped on exit).
+# Run interactively after `bwu` (unlocked vault). Each GPG key's passphrase
+# is read hidden and verified against that key (two attempts, empty skips
+# the key); `pass show` may prompt if the gpg-agent cache is cold. Secret
+# values are never printed, never passed as command-line arguments — only
+# stdin pipes and temp files (0700, wiped on exit).
 #
 # Configs/state (ssh config, known_hosts, gnupg pubring/trustdb, keyrings)
 # go to Filen instead: scripts/config-to-filen.sh.
@@ -172,60 +172,79 @@ if ((have_pub)); then
 fi
 
 # ── GPG ─────────────────────────────────────────────────────────────
-primary_fpr=$(gpg --list-secret-keys --with-colons | awk -F: '$1=="fpr"{print $10; exit}')
-if [[ -n "$primary_fpr" ]]; then
-  printf 'GPG key passphrase (stored as a BW item; input hidden): '
-  read -rs gpg_pw
+# One passphrase item + one armored export per secret key: keys may use
+# different passphrases, so item names carry the keyid they unlock.
+store_keyid=$(tail -c 16 <"$HOME/.password-store/.gpg-id" 2>/dev/null || true)
+gpg_keys=$(gpg --list-secret-keys --with-colons | awk -F: '
+  $1=="sec"{state="sec"; uid=""}
+  state=="sec" && $1=="uid" && uid==""{uid=$10}
+  state=="sec" && $1=="fpr"{print $10"|"uid; state=""; uid=""}
+')
+covered_keys=""
+while IFS='|' read -r fpr uid; do
+  [[ -n "$fpr" ]] || continue
+  keyid=$(printf '%s' "$fpr" | tail -c 16)
+  printf 'GPG passphrase for key %s (%s) — hidden, empty to skip: ' "$keyid" "${uid:-no uid}"
+  read -rs gpg_pw </dev/tty
   printf '\n'
-  [[ -n "$gpg_pw" ]] || die "empty passphrase — aborting"
-  printf 'Confirm passphrase: '
-  read -rs gpg_pw2
-  printf '\n'
-  [[ "$gpg_pw" == "$gpg_pw2" ]] || die "passphrases differ — aborting"
-  unset gpg_pw2
+  [[ -n "$gpg_pw" ]] || {
+    echo "  skipped: $keyid"
+    continue
+  }
   printf '%s\n' "$gpg_pw" >"$tmp/gpg-passphrase.txt"
-
-  # Verify the entered passphrase against the primary key. Runs before any
-  # agent cache is warmed, so this is a real check; abort without storing
-  # anything if it fails.
-  if ! gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
-    --export-secret-keys "$primary_fpr" <"$tmp/gpg-passphrase.txt" >/dev/null 2>&1; then
-    unset gpg_pw
-    die "passphrase failed verification against $primary_fpr — nothing stored"
-  fi
-  echo "  GPG: passphrase verified against the primary key"
-
-  # Export all secret keys with it; if a second key uses a different
-  # passphrase, fall back to pinentry per key.
-  if ! gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
-    --export-secret-keys <"$tmp/gpg-passphrase.txt" >"$tmp/gpg-secret-keys.asc" 2>/dev/null; then
-    echo "  GPG: not every key shares this passphrase — pinentry will ask per key"
-    gpg --armor --export-secret-keys >"$tmp/gpg-secret-keys.asc"
-  fi
+  ok=0
+  for _attempt in 1 2; do
+    if gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
+      --export-secret-keys "$fpr" <"$tmp/gpg-passphrase.txt" >/dev/null 2>&1; then
+      ok=1
+      break
+    fi
+    printf '  verification failed — retry, hidden (empty to skip): '
+    read -rs gpg_pw </dev/tty
+    printf '\n'
+    [[ -n "$gpg_pw" ]] || break
+    printf '%s\n' "$gpg_pw" >"$tmp/gpg-passphrase.txt"
+  done
   unset gpg_pw
-
+  if (( !ok )); then
+    echo "  WARNING: no verified passphrase for $keyid — key NOT covered by this backup"
+    continue
+  fi
+  gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor \
+    --export-secret-keys "$fpr" <"$tmp/gpg-passphrase.txt" >"$tmp/gpg-secret-$keyid.asc"
   {
-    echo "Armored export of all secret keys from xps. Stays passphrase-protected:"
-    echo "the passphrase is in the 'GPG key passphrase' item."
-    echo "Primary fingerprint: $primary_fpr"
-    echo
-    echo "Restore:"
-    echo "  # save the attachment as gpg-secret-keys.asc, then:"
-    echo "  gpg --import gpg-secret-keys.asc"
-    echo "  # ownertrust/trustdb comes from the Filen config archive"
-  } >"$tmp/notes.txt"
-  upsert_note "GPG secret keys" "$tmp/notes.txt"
-  ensure_attachment "$tmp/gpg-secret-keys.asc" "GPG secret keys"
-
-  {
-    echo "Passphrase protecting the GPG secret keys (see 'GPG secret keys')"
-    echo "and the live password-store on xps. Needed after gpg --import"
-    echo "and for reading pass entries."
+    echo "Passphrase for GPG key $fpr"
+    echo "uid: ${uid:-unknown}"
+    [[ "$keyid" == "$store_keyid" ]] && echo "This key protects the live password-store (pass)."
     echo
     cat "$tmp/gpg-passphrase.txt"
   } >"$tmp/notes.txt"
-  upsert_note "GPG key passphrase" "$tmp/notes.txt"
+  upsert_note "GPG key passphrase - $keyid" "$tmp/notes.txt"
+  covered_keys="$covered_keys
+$keyid ($fpr)"
+done <<<"$gpg_keys"
 
+if [[ -n "$covered_keys" ]]; then
+  {
+    echo "Armored secret-key exports from xps, one attachment per key."
+    echo "Each export stays protected by its key's passphrase (see the"
+    echo "'GPG key passphrase - <keyid>' items)."
+    echo "Covered keys:"
+    printf '%s\n' "$covered_keys" | sed '/^$/d'
+    echo
+    echo "Restore:"
+    echo "  # save an attachment as gpg-secret-<keyid>.asc, then:"
+    echo "  gpg --import gpg-secret-<keyid>.asc"
+    echo "  # ownertrust/trustdb comes from the Filen config archive"
+  } >"$tmp/notes.txt"
+  upsert_note "GPG secret keys" "$tmp/notes.txt"
+  for asc in "$tmp"/gpg-secret-*.asc; do
+    [[ -f "$asc" ]] || continue
+    ensure_attachment "$asc" "GPG secret keys"
+  done
+fi
+
+if gpg --list-keys >/dev/null 2>&1; then
   gpg --armor --export >"$tmp/gpg-public-keys.asc"
   {
     echo "Armored export of all public keys from xps."
