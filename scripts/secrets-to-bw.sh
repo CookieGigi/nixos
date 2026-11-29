@@ -220,6 +220,11 @@ $keyid ($fpr) — stored WITHOUT passphrase"
     printf '  Attach the RAW key files instead? (Y/n): '
     read -r raw_ok </dev/tty
     if [[ "${raw_ok:-y}" == y* ]]; then
+      # The umbrella item must exist before attachments can be attached.
+      if [[ -z "$(find_id "GPG secret keys")" ]]; then
+        echo "GPG secret-key material from xps (full notes follow below)." >"$tmp/notes.txt"
+        upsert_note "GPG secret keys" "$tmp/notes.txt"
+      fi
       grips=$(gpg --list-secret-keys --with-colons | awk -F: -v target="$fpr" '
         $1=="sec"{mode=0; wantfpr=1}
         wantfpr==1 && $1=="fpr"{if ($10==target) mode=1; wantfpr=0}
