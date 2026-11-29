@@ -18,7 +18,7 @@
 - [ ] Simplify stale `hosts/xps/tpm.nix`, `hosts/server/tpm.nix`, `modules/common/tpm.nix` to `bypassWorkqueues` only; fix wrong comments (nonexistent `medialuks`, no-op `tpm` kernel modules); drop redundant `pkgs.systemd`; consider `systemd-cryptenroll --tpm2-device=auto` for auto-unlock
 
 ## optimization: performance
-- [ ] Set `boot.loader.timeout = 0` in `modules/common/core.nix` (currently 5 s default, verified in loader.conf)
+- [x] Set `boot.loader.timeout = 0` in `modules/common/core.nix` (was 5 s default) — done: `timeout 0` verified in loader.conf, xps switched + rebooted on the new generation; menu still reachable by holding a key at boot or `bootctl set-timeout`; server inherits on its next rebuild
 - [ ] Add `hardware.nvidia.powerManagement = { enable = true; finegrained = true; }` on xps (RTD3 — dGPU never fully powers off)
 - [ ] Trim duplicated NVIDIA block in `hosts/xps/configuration.nix` (nixos-hardware already sets bus IDs + offload; keep only `videoDrivers` + `modesetting`)
 - [ ] Add swayidle monitor power-off timeout (~180 s via `niri msg action power-off-monitors`) in `modules/home/cookiegigi/programs/niri/default.nix`
