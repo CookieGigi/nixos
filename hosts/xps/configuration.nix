@@ -26,20 +26,19 @@
   # journald's default (10% of /persist ≈ 95G) is far too generous here.
   services.journald.settings.Journal.SystemMaxUse = "2G";
 
-  # Optimus PRIME — Offload Mode
+  # Optimus PRIME offload. Bus IDs, the offload setup + `nvidia-offload`
+  # command and the open kernel module all come from nixos-hardware
+  # (dell-xps-15-9530-nvidia); modesetting defaults to true on driver >= 535.
+  # Only what nixos-hardware can't provide stays here.
   services.xserver.videoDrivers = ["modesetting" "nvidia"];
 
-  hardware.nvidia = {
-    modesetting.enable = true;
-
-    prime = {
-      offload = {
-        enable = true;
-        enableOffloadCmd = true;
-      };
-      intelBusId = "PCI:0:2:0";
-      nvidiaBusId = "PCI:1:0:0";
-    };
+  # RTD3: let the dGPU enter D3cold when idle. The fine-grained path needs
+  # the open kernel module (nixos-hardware selects it for this RTX 4070);
+  # `enable` makes the 595+ driver use kernel suspend notifiers and preserve
+  # video memory across s2idle.
+  hardware.nvidia.powerManagement = {
+    enable = true;
+    finegrained = true;
   };
 
   # This value determines the NixOS release from which the default
