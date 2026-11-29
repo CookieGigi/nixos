@@ -30,9 +30,12 @@ From the Bitwarden web vault or CLI:
 
 1. **SSH**: download attachment `id_ed25519` from `SSH key - id_ed25519`
    → `chmod 600 ~/.ssh/id_ed25519`
-2. **GPG**: download the `gpg-secret-<keyid>.asc` attachment →
-   `gpg --import`; if the key has a passphrase, it's in the matching
-   `GPG key passphrase - <keyid>` item
+2. **GPG**: armored `gpg-secret-<keyid>.asc` attachments restore with
+   `gpg --import` (the passphrase is in the matching
+   `GPG key passphrase - <keyid>` item); raw `<keygrip>.key` attachments
+   (passphrase-less keys) go straight into `~/.gnupg/private-keys-v1.d/`
+   (keep the exact filename — GnuPG looks keys up by it — then
+   `gpg-connect-agent reloadagent /bye`)
 3. **pass**: `bw get password "pass - mail/posteo"`
 
 From Filen:

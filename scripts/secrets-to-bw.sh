@@ -234,9 +234,10 @@ $keyid ($fpr) — stored WITHOUT passphrase"
       for grip in $grips; do
         src="$HOME/.gnupg/private-keys-v1.d/$grip.key"
         [[ -f "$src" ]] || continue
-        dst="$tmp/gpg-keyfile-$keyid-$(printf '%s' "$grip" | head -c 8).key"
-        cp "$src" "$dst"
-        ensure_attachment "$dst" "GPG secret keys"
+        # GnuPG finds key files by name: they MUST keep their
+        # <full-keygrip>.key filename on restore.
+        cp "$src" "$tmp/$grip.key"
+        ensure_attachment "$tmp/$grip.key" "GPG secret keys"
         n=$((n+1))
       done
       if ((n)); then
@@ -291,13 +292,14 @@ if [[ -n "$covered_keys" ]]; then
     echo "Secret-key material from xps, attachments per key."
     echo "- Armored exports (gpg-secret-<keyid>.asc) stay protected by their"
     echo "  key's passphrase (see the 'GPG key passphrase - <keyid>' items)."
-    echo "- Raw key files (gpg-keyfile-<keyid>-<grip>.key) are passphrase-less:"
-    echo "  usable by anyone with vault access; every pinentry prompt for them"
-    echo "  is answered with a plain Enter."
+    echo "- Raw key files (<keygrip>.key) are passphrase-less keys copied"
+    echo "  verbatim from private-keys-v1.d: usable by anyone with vault"
+    echo "  access; every pinentry prompt for them is answered with a"
+    echo "  plain Enter. GnuPG requires their exact <keygrip>.key filename."
     echo
     echo "Restore armored: gpg --import gpg-secret-<keyid>.asc"
     echo "Restore raw: mkdir -p ~/.gnupg/private-keys-v1.d && chmod 700 ~/.gnupg"
-    echo "  cp gpg-keyfile-*.key ~/.gnupg/private-keys-v1.d/ && chmod 600 ~/.gnupg/private-keys-v1.d/*.key"
+    echo "  cp <keygrip>.key ~/.gnupg/private-keys-v1.d/ && chmod 600 ~/.gnupg/private-keys-v1.d/*.key"
     echo "  gpg-connect-agent reloadagent /bye   # or reboot"
     echo "  gpg --import <gpg-public-keys.asc>    # 'GPG public keys' item"
     echo "  # trustdb/ownertrust comes from the Filen config archive"

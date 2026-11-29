@@ -47,7 +47,7 @@ cp -a "$HOME/.local/share/keyrings/." "$root/keyrings/"
   echo "date: $(date -Is)"
   echo "see: docs/backup-secrets.md in the nixos repo for restore instructions"
   echo
-  cd "$root" && find . -type f -print0 | sort -z | xargs -0 sha256sum
+  cd "$root" && find . -type f ! -name MANIFEST.txt -print0 | sort -z | xargs -0 sha256sum
 } >"$root/MANIFEST.txt"
 
 mkdir -p "$stage_dir"
