@@ -34,8 +34,12 @@ From the Bitwarden web vault or CLI:
    `gpg --import` (the passphrase is in the matching
    `GPG key passphrase - <keyid>` item); raw `<keygrip>.key` attachments
    (passphrase-less keys) go straight into `~/.gnupg/private-keys-v1.d/`
-   (keep the exact filename — GnuPG looks keys up by it — then
-   `gpg-connect-agent reloadagent /bye`)
+   (keep the exact filename — GnuPG looks keys up by it). Restore
+   `gpg-agent.conf` from the Filen archive into `~/.gnupg` **before the
+   first gpg use** — the agent reads its config only at startup, and
+   without it pinentry cannot prompt (passphrase-less keys answer the
+   pinentry prompt with a plain Enter). Then
+   `gpg-connect-agent reloadagent /bye`.
 3. **pass**: `bw get password "pass - mail/posteo"`
 
 From Filen:

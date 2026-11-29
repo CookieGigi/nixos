@@ -300,6 +300,8 @@ if [[ -n "$covered_keys" ]]; then
     echo "Restore armored: gpg --import gpg-secret-<keyid>.asc"
     echo "Restore raw: mkdir -p ~/.gnupg/private-keys-v1.d && chmod 700 ~/.gnupg"
     echo "  cp <keygrip>.key ~/.gnupg/private-keys-v1.d/ && chmod 600 ~/.gnupg/private-keys-v1.d/*.key"
+    echo "  # restore gpg-agent.conf into ~/.gnupg (Filen archive) BEFORE the"
+    echo "  # first gpg use — the agent reads its config only at startup"
     echo "  gpg-connect-agent reloadagent /bye   # or reboot"
     echo "  gpg --import <gpg-public-keys.asc>    # 'GPG public keys' item"
     echo "  # trustdb/ownertrust comes from the Filen config archive"
