@@ -215,8 +215,40 @@ $keyid ($fpr) — stored WITHOUT passphrase"
     [[ "$retry" == y* ]] || break
   done
   if (( !ok )); then
+    echo "  armored export impossible (passphrase-less key: GnuPG refuses export"
+    echo "  without a client-supplied passphrase, and an empty one cannot be passed)"
+    printf '  Attach the RAW key files instead? (Y/n): '
+    read -r raw_ok </dev/tty
+    if [[ "${raw_ok:-y}" == y* ]]; then
+      grips=$(gpg --list-secret-keys --with-colons | awk -F: -v target="$fpr" '
+        $1=="sec"{mode=0; wantfpr=1}
+        wantfpr==1 && $1=="fpr"{if ($10==target) mode=1; wantfpr=0}
+        mode==1 && $1=="grp"{print $10}
+      ')
+      n=0
+      for grip in $grips; do
+        src="$HOME/.gnupg/private-keys-v1.d/$grip.key"
+        [[ -f "$src" ]] || continue
+        dst="$tmp/gpg-keyfile-$keyid-$(printf '%s' "$grip" | head -c 8).key"
+        cp "$src" "$dst"
+        ensure_attachment "$dst" "GPG secret keys"
+        n=$((n+1))
+      done
+      if ((n)); then
+        echo "  attached $n raw key file(s): $keyid"
+        covered_keys="$covered_keys
+$keyid ($fpr) — RAW key files, passphrase-less (pinentry answered with plain Enter)"
+        {
+          echo "GPG key $fpr has an EMPTY passphrase — every pinentry prompt for"
+          echo "it is answered with a plain Enter (nothing to type, nothing to forget)."
+          echo "uid: ${uid:-unknown}"
+          [[ "$keyid" == "$store_keyid" ]] && echo "This key protects the live password-store (pass)."
+        } >"$tmp/notes.txt"
+        upsert_note "GPG key passphrase - $keyid" "$tmp/notes.txt"
+        continue
+      fi
+    fi
     echo "  WARNING: could not export $keyid — key NOT covered by this backup"
-    echo "  (if no pinentry appeared: passphrase-less key — run gpg --passwd on it)"
     continue
   fi
   printf '  exported: %s\n' "$keyid"
@@ -251,19 +283,21 @@ done <<<"$gpg_keys"
 
 if [[ -n "$covered_keys" ]]; then
   {
-    echo "Armored secret-key exports from xps, one attachment per key."
-    echo "Keys marked 'WITHOUT passphrase' were stored unprotected on the"
-    echo "source machine: their attachment holds usable private key material,"
-    echo "and the vault's zero-knowledge encryption is its only at-rest"
-    echo "protection. Passphrase-protected keys stay protected (see the"
-    echo "'GPG key passphrase - <keyid>' items)."
+    echo "Secret-key material from xps, attachments per key."
+    echo "- Armored exports (gpg-secret-<keyid>.asc) stay protected by their"
+    echo "  key's passphrase (see the 'GPG key passphrase - <keyid>' items)."
+    echo "- Raw key files (gpg-keyfile-<keyid>-<grip>.key) are passphrase-less:"
+    echo "  usable by anyone with vault access; every pinentry prompt for them"
+    echo "  is answered with a plain Enter."
+    echo
+    echo "Restore armored: gpg --import gpg-secret-<keyid>.asc"
+    echo "Restore raw: mkdir -p ~/.gnupg/private-keys-v1.d && chmod 700 ~/.gnupg"
+    echo "  cp gpg-keyfile-*.key ~/.gnupg/private-keys-v1.d/ && chmod 600 ~/.gnupg/private-keys-v1.d/*.key"
+    echo "  gpg-connect-agent reloadagent /bye   # or reboot"
+    echo "  gpg --import <gpg-public-keys.asc>    # 'GPG public keys' item"
+    echo "  # trustdb/ownertrust comes from the Filen config archive"
     echo "Covered keys:"
     printf '%s\n' "$covered_keys" | sed '/^$/d'
-    echo
-    echo "Restore:"
-    echo "  # save an attachment as gpg-secret-<keyid>.asc, then:"
-    echo "  gpg --import gpg-secret-<keyid>.asc"
-    echo "  # ownertrust/trustdb comes from the Filen config archive"
   } >"$tmp/notes.txt"
   upsert_note "GPG secret keys" "$tmp/notes.txt"
   for asc in "$tmp"/gpg-secret-*.asc; do
@@ -326,6 +360,6 @@ if [[ -n "$covered_keys" ]]; then
   echo "Done. The only secret left exclusively in your head is the BW master"
   echo "password — everything else is now recoverable from the vault."
 else
-  echo "Done, but NO GPG secret keys are covered — run 'gpg --passwd <fpr>'"
-  echo "on the keys (passphrase-less keys cannot be exported), then re-run."
+  echo "Done, but NO GPG secret keys are covered — accept the raw-keyfile"
+  echo "fallback or set a passphrase with 'gpg --passwd <fpr>', then re-run."
 fi
