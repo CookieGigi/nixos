@@ -1,15 +1,17 @@
 {pkgs, ...}: {
   # Bootloader.
   boot = {
-    loader.systemd-boot = {
-      enable = true;
-      configurationLimit = 10;
+    loader = {
+      systemd-boot = {
+        enable = true;
+        configurationLimit = 10;
+      };
+      # Boot the default generation immediately instead of waiting 5 s at
+      # the menu. Hold a key during early boot (or `bootctl set-timeout`)
+      # to still get the generation menu for rollbacks.
+      timeout = 0;
+      efi.canTouchEfiVariables = true;
     };
-    # Boot the default generation immediately instead of waiting 5 s at
-    # the menu. Hold a key during early boot (or `bootctl set-timeout`)
-    # to still get the generation menu for rollbacks.
-    loader.timeout = 0;
-    loader.efi.canTouchEfiVariables = true;
     kernelPackages = pkgs.linuxPackages_latest;
   };
 
