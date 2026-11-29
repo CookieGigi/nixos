@@ -306,7 +306,8 @@ if [[ -n "$covered_keys" ]]; then
   } >"$tmp/notes.txt"
   upsert_note "GPG secret keys" "$tmp/notes.txt"
   for asc in "$tmp"/gpg-secret-*.asc; do
-    [[ -f "$asc" ]] || continue
+    # -s: a failed export leaves a 0-byte file behind; never attach those.
+    [[ -s "$asc" ]] || continue
     ensure_attachment "$asc" "GPG secret keys"
   done
 fi
