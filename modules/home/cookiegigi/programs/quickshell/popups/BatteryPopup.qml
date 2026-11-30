@@ -96,7 +96,7 @@ PopupBase {
 
                     Icon {
                         visible: isActive
-                        text: "2"
+                        text: ""
                         accentColor: Theme.accentColor
                     }
 
