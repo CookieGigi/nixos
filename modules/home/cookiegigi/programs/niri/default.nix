@@ -34,6 +34,13 @@ in {
       enable = true;
       timeouts = [
         {
+          # Monitors off on any power source, before the battery-only
+          # lock below; niri wakes them on the next input. Absolute
+          # path: the swayidle unit's PATH holds only bash.
+          timeout = 180;
+          command = "${pkgs.niri}/bin/niri msg action power-off-monitors";
+        }
+        {
           timeout = 300;
           command = "${idleLock}";
         }
