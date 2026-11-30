@@ -61,46 +61,66 @@ PopupBase {
             value: formatTime(BatteryStatus.timeToFull)
         }
 
-        LabelValue {
-            label: "Profile"
-            value: PowerProfileStatus.name
-        }
+        Repeater {
+            model: [
+                {
+                    value: PowerProfile.PowerSaver
+                },
+                {
+                    value: PowerProfile.Balanced
+                },
+                {
+                    value: PowerProfile.Performance
+                }
+            ]
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
+            Rectangle {
+                required property var modelData
 
-            Repeater {
-                model: [
-                    {
-                        value: PowerProfile.PowerSaver
-                    },
-                    {
-                        value: PowerProfile.Balanced
-                    },
-                    {
-                        value: PowerProfile.Performance
+                readonly property bool isActive: PowerProfileStatus.profile === modelData.value
+                readonly property bool isAvailable: modelData.value !== PowerProfile.Performance || PowerProfileStatus.hasPerformance
+
+                Layout.fillWidth: true
+                implicitHeight: 32
+                radius: 6
+                color: rowMouse.containsMouse ? Theme.popupItemHover : "transparent"
+                opacity: isAvailable ? 1.0 : 0.4
+
+                RowLayout {
+                    anchors {
+                        fill: parent
+                        leftMargin: 8
+                        rightMargin: 8
                     }
-                ]
-
-                Button {
-                    required property var modelData
-
-                    readonly property bool isActive: PowerProfileStatus.profile === modelData.value
-                    readonly property bool isAvailable: modelData.value !== PowerProfile.Performance || PowerProfileStatus.hasPerformance
-
-                    Layout.fillWidth: true
-                    implicitHeight: 26
-                    enabled: isAvailable
-                    opacity: isAvailable ? 1.0 : 0.4
+                    spacing: 8
 
                     Icon {
-                        anchors.centerIn: parent
-                        text: PowerProfileStatus.profileIcon(modelData.value)
-                        iconSize: 16
-                        accentColor: parent.isHover || parent.isActive ? Theme.accentColor : Theme.text
+                        visible: isActive
+                        text: "2"
+                        accentColor: Theme.accentColor
                     }
 
+                    Icon {
+                        text: PowerProfileStatus.profileIcon(modelData.value)
+                        accentColor: isActive ? Theme.accentColor : Theme.text
+                    }
+
+                    StyledText {
+                        text: PowerProfileStatus.profileName(modelData.value)
+                        styledColor: isActive ? Theme.accentColor : Theme.text
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+                }
+
+                MouseArea {
+                    id: rowMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    enabled: isAvailable
                     onClicked: PowerProfileStatus.setProfile(modelData.value)
                 }
             }

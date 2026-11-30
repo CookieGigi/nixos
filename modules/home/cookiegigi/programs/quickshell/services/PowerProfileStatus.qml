@@ -30,13 +30,13 @@ Singleton {
     function profileIcon(profile: int): string {
         switch (profile) {
         case PowerProfile.Performance:
-            return "";
+            return "";
         case PowerProfile.Balanced:
-            return "";
+            return "";
         case PowerProfile.PowerSaver:
-            return "";
+            return "";
         default:
-            return "";
+            return "";
         }
     }
 
