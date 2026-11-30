@@ -7,6 +7,7 @@
     ../../modules/desktop/networks/wifi-home.nix
     ../../modules/home
     ./tpm.nix
+    ./power.nix
   ];
 
   networking.hostName = "xps";
