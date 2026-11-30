@@ -10,8 +10,10 @@ PopupBase {
     title: "Battery"
     popupId: "battery"
     popupWidth: 250
+    implicitHeight: contentColumn.implicitHeight + 24
 
     content: ColumnLayout {
+        id: contentColumn
         anchors {
             fill: parent
             margins: 12
