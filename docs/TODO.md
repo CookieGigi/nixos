@@ -12,7 +12,7 @@
 
 ## optimization: fix first (active bugs)
 - [x] Stable machine-id via `systemd.machine_id=` kernel param per host (`hosts/{xps,server}/configuration.nix`) — impermanence `files` bind of `/etc/machine-id` can't work with systemd initrd (PID1 overmounts it before any unit; helper no-ops at boot + breaks live switches, impermanence#229) + `SystemMaxUse=2G` on xps — xps verified: journal continuity OK, 10.4 GB / 618 orphan dirs cleaned; server left: switch + reboot + same cleanup find
-- [ ] Persist proton-drive CLI dirs (`~/.local/share/proton-drive-cli`, `~/.local/state/proton-drive-cli`) in `modules/home/cookiegigi/persistence-server.nix` (data currently wiped every reboot)
+- [ ] Remove proton-drive from config: drop `modules/server/containers/proton-drive` (container, wrapper, pass-setup activation script) — migrated to Filen; also drop proton-drive persistence entries in `persistence-server.nix` if any
 - [ ] Set `mode = "0700"` on `.gnupg` and `.password-store` in `persistence-server.nix:14-15` (impermanence default 0755 breaks gpg/pass on server)
 - [ ] Guard `eval "$(devenv hook zsh)"` with `command -v` in `modules/home/cookiegigi/programs/zsh.nix:97` (devenv not installed on server → error in every shell)
 - [ ] Simplify stale `hosts/xps/tpm.nix`, `hosts/server/tpm.nix`, `modules/common/tpm.nix` to `bypassWorkqueues` only; fix wrong comments (nonexistent `medialuks`, no-op `tpm` kernel modules); drop redundant `pkgs.systemd`; consider `systemd-cryptenroll --tpm2-device=auto` for auto-unlock
