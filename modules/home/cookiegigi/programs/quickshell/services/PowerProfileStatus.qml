@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import Quickshell
 import Quickshell.Services.UPower
 
 // Power-profiles-daemon state via quickshell's UPower service.
@@ -12,7 +13,6 @@ Singleton {
     readonly property bool hasPerformance: PowerProfiles.hasPerformanceProfile
 
     readonly property string name: root.profileName(root.profile)
-    readonly property string icon: root.profileIcon(root.profile)
 
     function profileName(profile: int): string {
         switch (profile) {
@@ -40,15 +40,9 @@ Singleton {
         }
     }
 
-    // Cycle Saver → Balanced → Performance → Saver, skipping Performance
-    // when the daemon does not offer it (hasPerformanceProfile = false).
-    function cycle(): void {
-        if (root.profile === PowerProfile.PowerSaver) {
-            PowerProfiles.profile = PowerProfile.Balanced;
-        } else if (root.profile === PowerProfile.Balanced && root.hasPerformance) {
-            PowerProfiles.profile = PowerProfile.Performance;
-        } else {
-            PowerProfiles.profile = PowerProfile.PowerSaver;
-        }
+    function setProfile(profile: int): void {
+        if (profile === PowerProfile.Performance && !root.hasPerformance)
+            return;
+        PowerProfiles.profile = profile;
     }
 }

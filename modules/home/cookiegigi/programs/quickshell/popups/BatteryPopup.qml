@@ -1,3 +1,4 @@
+import QtQuick
 import QtQuick.Layouts
 import Quickshell.Services.UPower
 import "../components"
@@ -56,6 +57,51 @@ PopupBase {
             visible: BatteryStatus.ready && BatteryStatus.timeToFull > 0
             label: "Time to Full"
             value: formatTime(BatteryStatus.timeToFull)
+        }
+
+        LabelValue {
+            label: "Profile"
+            value: PowerProfileStatus.name
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Repeater {
+                model: [
+                    {
+                        value: PowerProfile.PowerSaver
+                    },
+                    {
+                        value: PowerProfile.Balanced
+                    },
+                    {
+                        value: PowerProfile.Performance
+                    }
+                ]
+
+                Button {
+                    required property var modelData
+
+                    readonly property bool isActive: PowerProfileStatus.profile === modelData.value
+                    readonly property bool isAvailable: modelData.value !== PowerProfile.Performance || PowerProfileStatus.hasPerformance
+
+                    Layout.fillWidth: true
+                    implicitHeight: 26
+                    enabled: isAvailable
+                    opacity: isAvailable ? 1.0 : 0.4
+
+                    Icon {
+                        anchors.centerIn: parent
+                        text: PowerProfileStatus.profileIcon(modelData.value)
+                        iconSize: 16
+                        accentColor: parent.isHover || parent.isActive ? Theme.accentColor : Theme.text
+                    }
+
+                    onClicked: PowerProfileStatus.setProfile(modelData.value)
+                }
+            }
         }
     }
 
