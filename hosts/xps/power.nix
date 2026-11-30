@@ -1,4 +1,17 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  # Pick the PPD profile for the current power source. Shared by the
+  # switcher unit and gamemode's end hook: gamemode.ini cannot hold
+  # shell syntax — its ini parser truncates values at `;`, so an inline
+  # `if …; then …` became an incomplete `if` that failed with a syntax
+  # error. The hook must be a single script path.
+  profileForSource = pkgs.writeShellScript "ppd-profile-for-power-source" ''
+    if ${pkgs.gnugrep}/bin/grep -q 1 /sys/class/power_supply/AC/online; then
+      ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced
+    else
+      ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
+    fi
+  '';
+in {
   # Explicit power policy: power-profiles-daemon (PPD) replaces the implicit
   # TLP enabled by nixos-hardware common/pc/laptop — its
   # `services.tlp.enable = mkDefault (!ppd.enable && !tuned.enable)` makes
@@ -26,14 +39,10 @@
   systemd.services.power-profile-switch = {
     description = "Set the PPD profile for the current power source";
     wantedBy = ["multi-user.target"];
-    serviceConfig.Type = "oneshot";
-    script = ''
-      if ${pkgs.gnugrep}/bin/grep -q 1 /sys/class/power_supply/AC/online; then
-        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced
-      else
-        ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver
-      fi
-    '';
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${profileForSource}";
+    };
   };
 
   services.udev.extraRules = ''
@@ -42,12 +51,12 @@
 
   # While a game runs: full performance (CPU EPP + Dell thermal profile).
   # On exit: restore the profile appropriate for the current power source.
-  # gamemoded runs unprivileged — polkit denies it systemctl — but PPD's
-  # D-Bus policy lets anyone set profiles, so both hooks call
-  # powerprofilesctl directly (gamemode runs the command via system()/sh).
+  # gamemoded runs unprivileged (polkit denies it systemctl), but PPD's
+  # D-Bus policy lets anyone set profiles, so both hooks are plain
+  # powerprofilesctl / script invocations.
   programs.gamemode.settings.custom = {
     start = "${pkgs.power-profiles-daemon}/bin/powerprofilesctl set performance";
-    end = "if ${pkgs.gnugrep}/bin/grep -q 1 /sys/class/power_supply/AC/online; then ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced; else ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver; fi";
+    end = "${profileForSource}";
   };
 
   # Keep TLP's audio-codec power saving. TLP only did this on battery; the
