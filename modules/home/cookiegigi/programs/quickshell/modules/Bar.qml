@@ -256,6 +256,10 @@ Scope {
                     Layout.fillHeight: true
                     screen: modelData
                 }
+                PowerProfileWidget {
+                    id: powerProfileWidget
+                    Layout.fillHeight: true
+                }
                 PowerWidget {
                     id: powerWidget
                     screen: modelData
