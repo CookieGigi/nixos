@@ -16,11 +16,15 @@
   services.power-profiles-daemon.enable = true;
 
   # PPD itself never reacts to power-source changes; this unit preserves
-  # TLP's automatic AC/battery behaviour. Gamemode overrides it while a game
-  # runs and hands back to it on exit (programs.gamemode.settings.custom).
+  # TLP's automatic AC/battery behaviour at boot and on udev AC events
+  # (gamemode restores profiles on its own, see below). No After= on
+  # power-profiles-daemon.service: PPD's shipped unit has
+  # After=multi-user.target, and NixOS orders wanted-by units before their
+  # target — the extra After= forms an ordering cycle that blocks both
+  # units at switch/boot. powerprofilesctl D-Bus-activates PPD on demand,
+  # so no ordering is needed anyway.
   systemd.services.power-profile-switch = {
     description = "Set the PPD profile for the current power source";
-    after = ["power-profiles-daemon.service"];
     wantedBy = ["multi-user.target"];
     serviceConfig.Type = "oneshot";
     script = ''
@@ -37,11 +41,13 @@
   '';
 
   # While a game runs: full performance (CPU EPP + Dell thermal profile).
-  # On exit: hand back to the profile appropriate for the power source.
-  # gamemoded runs as root, so systemctl/powerprofilesctl are both fine.
+  # On exit: restore the profile appropriate for the current power source.
+  # gamemoded runs unprivileged — polkit denies it systemctl — but PPD's
+  # D-Bus policy lets anyone set profiles, so both hooks call
+  # powerprofilesctl directly (gamemode runs the command via system()/sh).
   programs.gamemode.settings.custom = {
     start = "${pkgs.power-profiles-daemon}/bin/powerprofilesctl set performance";
-    end = "${pkgs.systemd}/bin/systemctl --no-block start power-profile-switch.service";
+    end = "if ${pkgs.gnugrep}/bin/grep -q 1 /sys/class/power_supply/AC/online; then ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set balanced; else ${pkgs.power-profiles-daemon}/bin/powerprofilesctl set power-saver; fi";
   };
 
   # Keep TLP's audio-codec power saving. TLP only did this on battery; the
