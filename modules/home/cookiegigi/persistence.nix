@@ -20,8 +20,10 @@ _: {
       ".local/share/Steam"
       ".steam"
       "Games/Steam"
-      # dev
-      ".cache/"
+      # dev caches that are expensive to rebuild (uv package archive,
+      # opencode runtime-downloaded packages)
+      ".cache/uv"
+      ".cache/opencode"
       # uv Python toolchains and state
       ".local/share/uv"
       # GitHub Copilot CLI state
