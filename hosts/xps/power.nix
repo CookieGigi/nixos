@@ -28,17 +28,22 @@ in {
   # rules — TLP denylisted the nvidia driver anyway.
   services.power-profiles-daemon.enable = true;
 
-  # PPD itself never reacts to power-source changes; this unit preserves
-  # TLP's automatic AC/battery behaviour at boot and on udev AC events
-  # (gamemode restores profiles on its own, see below). No After= on
-  # power-profiles-daemon.service: PPD's shipped unit has
-  # After=multi-user.target, and NixOS orders wanted-by units before their
-  # target — the extra After= forms an ordering cycle that blocks both
-  # units at switch/boot. powerprofilesctl D-Bus-activates PPD on demand,
-  # so no ordering is needed anyway.
+  # PPD itself never reacts to power-source changes. Boot-time application
+  # lives on PPD's own unit as an ExecStartPost drop-in: a switcher unit
+  # would run Before=multi-user.target (NixOS wanted-by ordering) while
+  # PPD ships After=multi-user.target, so at boot its powerprofilesctl
+  # call D-Bus-blocks waiting for PPD's activation until the 25 s timeout
+  # and PPD then comes up on its default `balanced` even on battery
+  # (journal-verified). Running after PPD is up avoids the trap entirely
+  # and re-applies the right profile on every PPD (re)start.
+  systemd.services.power-profiles-daemon.serviceConfig.ExecStartPost = "${profileForSource}";
+
+  # Runtime AC plug/unplug: udev starts this oneshot when the power source
+  # flips. PPD is already running at that point (multi-user reached), so
+  # the powerprofilesctl call goes straight through. Not wantedBy anything
+  # and no After= on PPD — that combination forms the ordering cycle above.
   systemd.services.power-profile-switch = {
     description = "Set the PPD profile for the current power source";
-    wantedBy = ["multi-user.target"];
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${profileForSource}";
