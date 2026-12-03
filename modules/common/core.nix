@@ -25,6 +25,19 @@
       auto-optimise-store = true;
       experimental-features = ["nix-command" "flakes"];
       trusted-users = ["root" "@wheel"];
+      # The pinned devenv input (github:cachix/devenv) builds against cachix's
+      # own nixpkgs fork (github:cachix/devenv-nixpkgs) and bundles the cachix
+      # CLI, so part of its closure never lands on cache.nixos.org and would
+      # rebuild from source on any cache miss. List options merge with the
+      # NixOS defaults, so cache.nixos.org stays first without re-listing it.
+      substituters = [
+        "https://devenv.cachix.org"
+        "https://cachix.cachix.org"
+      ];
+      trusted-public-keys = [
+        "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
+        "cachix.cachix.org-1:eWNHQldwUO7G2VkjpnjDbWwy4KQ/HNxht7H4SSoMckM="
+      ];
     };
   };
 
