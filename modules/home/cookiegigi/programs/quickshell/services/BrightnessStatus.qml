@@ -3,17 +3,24 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// Reads are event-driven: the kernel notifies file watchers when the sysfs
+// node is written (verified on this kernel with quickshell 0.3.2), so no
+// polling process is spawned. Writes still go through brightnessctl, which
+// handles the sysfs permissions; niri keybind writes are picked up by the
+// watch as well. If a future kernel stops notifying, the pill merely goes
+// stale until the popup opens (refresh() reloads on demand).
 Singleton {
     id: root
 
     property bool ready: false
     property int percentage: 0
     property int _requestedPercentage: -1
+    property int _rawBrightness: -1
+    property int _maxBrightness: -1
 
     function refresh(): void {
-        if (!brightnessProcess.running) {
-            brightnessProcess.running = true;
-        }
+        brightnessView.reload();
+        maxBrightnessView.reload();
     }
 
     function setPercentage(value: int): void {
@@ -21,35 +28,43 @@ Singleton {
         root.percentage = root._requestedPercentage;
     }
 
-    Process {
-        id: brightnessProcess
-        command: ["brightnessctl", "--class=backlight", "-m"]
+    function updatePercentage(): void {
+        if (root._rawBrightness < 0 || root._maxBrightness <= 0)
+            return;
+        root.percentage = Math.max(0, Math.min(100, Math.round(root._rawBrightness * 100 / root._maxBrightness)));
+        root.ready = true;
+    }
 
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const line = text.trim().split("\n").find(entry => entry !== "");
-                if (!line) {
-                    root.ready = false;
-                    return;
-                }
-
-                const fields = line.split(",");
-                const percentage = parseInt(fields[3]);
-                if (!Number.isFinite(percentage)) {
-                    root.ready = false;
-                    return;
-                }
-
-                root.percentage = Math.max(0, Math.min(100, percentage));
-                root.ready = true;
+    // intel_backlight is the only backlight device on this host; if the path
+    // ever disappears the widgets fall back to their "?%"/"Unavailable" state.
+    FileView {
+        id: brightnessView
+        path: "/sys/class/backlight/intel_backlight/brightness"
+        preload: true
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            const raw = parseInt(text().trim());
+            if (Number.isFinite(raw) && raw >= 0) {
+                root._rawBrightness = raw;
+                root.updatePercentage();
+            } else {
+                root.ready = false;
             }
         }
+    }
 
-        stderr: StdioCollector {
-            onStreamFinished: {
-                if (text.trim() !== "") {
-                    console.warn("brightnessctl read:", text.trim());
-                }
+    FileView {
+        id: maxBrightnessView
+        path: "/sys/class/backlight/intel_backlight/max_brightness"
+        preload: true
+        onLoaded: {
+            const max = parseInt(text().trim());
+            if (Number.isFinite(max) && max > 0) {
+                root._maxBrightness = max;
+                root.updatePercentage();
+            } else {
+                root.ready = false;
             }
         }
     }
@@ -79,13 +94,6 @@ Singleton {
                 setBrightnessProcess.running = true;
             }
         }
-    }
-
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        onTriggered: root.refresh()
     }
 
     Component.onCompleted: root.refresh()

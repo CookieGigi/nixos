@@ -4,6 +4,9 @@ import Quickshell
 import Quickshell.Io
 
 // Mako remains the notification server; the center shares its live/history state.
+// Idle polling refreshes only the active list (the bar badge's data source);
+// history and mode belong to open centers and refresh while one is open or
+// after a mutation.
 Singleton {
     id: root
 
@@ -12,7 +15,7 @@ Singleton {
     property bool quiet: false
     property int openCenters: 0
     property string error: ""
-    readonly property bool available: liveQuery.ok && historyQuery.ok && modeQuery.ok
+    readonly property bool available: liveQuery.ok
     readonly property bool busy: mutation.running
 
     function refresh() {
@@ -22,6 +25,11 @@ Singleton {
             historyQuery.running = true;
         if (!modeQuery.running)
             modeQuery.running = true;
+    }
+
+    function refreshActive() {
+        if (!liveQuery.running)
+            liveQuery.running = true;
     }
 
     function run(args) {
@@ -90,7 +98,12 @@ Singleton {
         interval: root.openCenters > 0 ? 1000 : 5000
         running: true
         repeat: true
-        triggeredOnStart: true
-        onTriggered: root.refresh()
+        onTriggered: {
+            if (root.openCenters > 0)
+                root.refresh();
+            else
+                root.refreshActive();
+        }
     }
+    Component.onCompleted: root.refresh()
 }
