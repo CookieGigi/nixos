@@ -18,8 +18,8 @@
       url = "github:NixOS/nixos-hardware/master";
     };
 
-    nur = {
-      url = "github:nix-community/NUR/main";
+    firefox-addons = {
+      url = "gitlab:rycee/nur-expressions?dir=pkgs/firefox-addons";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -50,7 +50,6 @@
     impermanence,
     home-manager,
     nixos-hardware,
-    nur,
     sops-nix,
     git-hooks,
     nixvim,
@@ -115,7 +114,6 @@
           home-manager.nixosModules.home-manager
           nixos-hardware.nixosModules.dell-xps-15-9530
           nixos-hardware.nixosModules.dell-xps-15-9530-nvidia
-          nur.modules.nixos.default
           sops-nix.nixosModules.sops
         ];
       };

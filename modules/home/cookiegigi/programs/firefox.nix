@@ -1,4 +1,8 @@
-{pkgs, ...}: {
+{
+  pkgs,
+  inputs,
+  ...
+}: {
   programs.firefox = {
     enable = true;
     configPath = ".mozilla/firefox";
@@ -102,7 +106,7 @@
       };
 
       # -- Extensions ---------------------------------------------------
-      extensions.packages = with pkgs.nur.repos.rycee.firefox-addons; [
+      extensions.packages = with inputs.firefox-addons.packages.${pkgs.stdenv.hostPlatform.system}; [
         ublock-origin
         sponsorblock
         darkreader
