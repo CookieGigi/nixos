@@ -11,9 +11,10 @@ PopupBase {
     popupId: "notifications"
     popupWidth: 420
     implicitHeight: Math.max(1, Math.min(600, (screen?.height ?? 720) - marginTop - 24))
-    property bool showHistory: false
     property bool countedOpen: false
-    readonly property var entries: showHistory ? Notifications.history : Notifications.active
+    // Merged live+dismissed list with deleted entries filtered out — the
+    // service owns the merging (see services/Notifications.qml).
+    readonly property var entries: Notifications.all
 
     onOpened: {
         if (countedOpen)
@@ -32,12 +33,8 @@ PopupBase {
         if (countedOpen)
             Notifications.openCenters--;
     }
-    controller.handleLeftRight: true
-    controller.onNavigateLeft: showHistory = false
-    controller.onNavigateRight: showHistory = true
     controller.onNavigateDown: list.contentY = Math.min(Math.max(0, list.contentHeight - list.height), list.contentY + 80)
     controller.onNavigateUp: list.contentY = Math.max(0, list.contentY - 80)
-    onShowHistoryChanged: list.positionViewAtBeginning()
 
     component Chip: Controls.Button {
         id: chip
@@ -86,30 +83,6 @@ PopupBase {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            Chip {
-                text: "Active  " + Notifications.active.length
-                selected: !root.showHistory
-                onClicked: root.showHistory = false
-            }
-            Chip {
-                text: "History  " + Notifications.history.length
-                selected: root.showHistory
-                onClicked: root.showHistory = true
-            }
-            Item {
-                Layout.fillWidth: true
-            }
-            Chip {
-                text: root.showHistory ? "Restore" : "Dismiss all"
-                enabled: Notifications.available && !Notifications.busy && root.entries.length > 0
-                onClicked: Notifications.run(root.showHistory ? ["restore"] : ["dismiss", "--all"])
-                Accessible.name: root.showHistory ? "Restore latest notification" : "Dismiss all active notifications"
-            }
-        }
-
         // Mail pipeline status (see services/MailStatus.qml): Thunderbird
         // checks IMAP in the background and mako carries its alerts; the
         // state is queried on demand when the center opens — no daemon.
@@ -141,7 +114,10 @@ PopupBase {
             }
             Chip {
                 text: MailStatus.running ? "Open" : "Start"
-                onClicked: MailStatus.openMail()
+                onClicked: {
+                    MailStatus.openMail();
+                    root.closePopup();
+                }
                 Accessible.name: MailStatus.running ? "Open Thunderbird" : "Start Thunderbird"
                 Controls.ToolTip.visible: hovered
                 Controls.ToolTip.text: Accessible.name
@@ -174,13 +150,13 @@ PopupBase {
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: root.showHistory ? "A fresh start" : "All caught up"
+                    text: "All caught up"
                     styledSize: 12
                     styledBold: true
                 }
                 StyledText {
                     Layout.fillWidth: true
-                    text: root.showHistory ? "Dismissed updates will appear here." : "Nothing needs your attention right now."
+                    text: "Nothing needs your attention right now."
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     styledSize: 11
@@ -199,11 +175,32 @@ PopupBase {
                 delegate: Rectangle {
                     id: card
                     required property var modelData
+                    readonly property bool isMail: (card.modelData.app_name || "").toLowerCase() === "thunderbird"
+                    // The card itself is the click target: mako can only
+                    // invoke actions while a notification is active, so mail
+                    // cards fall back to focusing Thunderbird (works for
+                    // dismissed ones too).
+                    readonly property bool clickable: card.isMail || (!card.modelData.history && (card.modelData.actions || {})["default"] !== undefined)
                     width: list.width - 10
                     implicitHeight: cardContent.implicitHeight + 20
                     radius: 10
                     color: Theme.mantle
                     border.color: modelData.urgency === "critical" ? Theme.peach : Theme.surface0
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: card.clickable
+                        cursorShape: Qt.PointingHandCursor
+                        // Declared before the content, so the chip buttons
+                        // stacked above keep their clicks.
+                        onClicked: {
+                            if (!card.modelData.history && (card.modelData.actions || {})["default"] !== undefined)
+                                Notifications.run(["invoke", "-n", String(card.modelData.id), "default"]);
+                            else
+                                MailStatus.openMail();
+                            root.closePopup();
+                        }
+                    }
 
                     ColumnLayout {
                         id: cardContent
@@ -224,10 +221,24 @@ PopupBase {
                                 elide: Text.ElideRight
                             }
                             Chip {
-                                visible: !root.showHistory
+                                visible: !card.modelData.history
                                 text: "Dismiss"
                                 enabled: Notifications.available && !Notifications.busy
                                 onClicked: Notifications.run(["dismiss", "-n", String(card.modelData.id)])
+                            }
+                            Chip {
+                                text: "Delete"
+                                enabled: Notifications.available && !Notifications.busy
+                                // Live: mako deletes for real (dismiss without
+                                // history). Dismissed: no mako API — the
+                                // service hides the id from the merged list.
+                                onClicked: {
+                                    if (card.modelData.history)
+                                        Notifications.hide(card.modelData.id);
+                                    else
+                                        Notifications.run(["dismiss", "-n", String(card.modelData.id), "-h"]);
+                                }
+                                Accessible.name: "Delete notification"
                             }
                         }
                         StyledText {
@@ -251,9 +262,11 @@ PopupBase {
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
-                            visible: !root.showHistory
+                            visible: !card.modelData.history
                             Repeater {
-                                model: root.showHistory ? [] : Object.keys(card.modelData.actions || {})
+                                // The default action is invoked by clicking
+                                // the card itself — no dedicated chip needed.
+                                model: card.modelData.history ? [] : Object.keys(card.modelData.actions || {}).filter(a => a !== "default")
                                 Chip {
                                     required property string modelData
                                     width: Math.min(implicitWidth, parent.width)
@@ -270,7 +283,7 @@ PopupBase {
 
         StyledText {
             Layout.fillWidth: true
-            text: root.showHistory ? "Recent history from Mako / restore brings back latest" : "ESC close / LEFT-RIGHT tabs / UP-DOWN scroll"
+            text: "ESC close / UP-DOWN scroll"
             styledSize: 9
             color: Theme.overlay1
             wrapMode: Text.Wrap
