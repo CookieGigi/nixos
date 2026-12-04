@@ -60,6 +60,19 @@ window-rule {
     clip-to-geometry true
 }
 
+// Thunderbird is the background mail engine for the notification center:
+// it keeps checking IMAP and pushes new-mail alerts through mako. Park it
+// on a dedicated out-of-sight workspace. NB: closing its window would quit
+// TB and stop mail checks (Linux has no close-to-tray), so leave it there.
+window-rule {
+    match app-id="thunderbird"
+    open-on-workspace "mail"
+}
+
+// Declare the mail workspace so it exists (and shows in the overview) even
+// before Thunderbird's first window lands on it.
+workspace "mail" { }
+
 // The --log-rules flag drops Qt 6.12 text-input-v3 bookkeeping warnings:
 // a layer window hiding with a focused text field (e.g. the launcher popup)
 // loses its wl_surface first, so QtWayland keeps the dead surface as
@@ -69,6 +82,9 @@ spawn-at-startup "qs" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-c
 // IPC when it is up (see quickshell/shell.qml).
 spawn-at-startup "qs" "-c" "splash"
 spawn-at-startup "swaybg" "-i" "/home/cookiegigi/nixos/modules/home/cookiegigi/wallpapers/voyager-4.jpg" "-m" "fill"
+// Mail engine (see the thunderbird window-rule above): runs from login so
+// new-mail notifications reach mako without Thunderbird ever on screen.
+spawn-at-startup "thunderbird"
 
 hotkey-overlay {
 	skip-at-startup
@@ -189,6 +205,9 @@ binds {
     Mod+Ctrl+7 { move-column-to-workspace 7; }
     Mod+Ctrl+8 { move-column-to-workspace 8; }
     Mod+Ctrl+9 { move-column-to-workspace 9; }
+
+    // Named "mail" workspace, where Thunderbird lives (see window-rule).
+    Mod+0 hotkey-overlay-title="Mail" { focus-workspace "mail"; }
 
     Mod+Alt+Left  { consume-or-expel-window-left; }
     Mod+Alt+Right { consume-or-expel-window-right; }
