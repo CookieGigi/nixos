@@ -7,6 +7,8 @@ _: {
       "Documents"
       "Downloads"
       "Pictures"
+      # Filen two-way sync mirror (live data, ~95G; see programs/backup.nix)
+      "Sync"
       "nixos"
       "Projects"
       ".cache/uad/backups/"
