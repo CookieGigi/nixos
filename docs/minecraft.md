@@ -50,6 +50,38 @@ control, so do not skip it. Keep `WHITELIST` and
 `ENFORCE_WHITELIST` also applies changes made with `/whitelist` commands
 immediately.
 
+## Worlds
+
+`LEVEL = "seeded"` and `SEED = "8500081009970950196"` are set in
+`container.nix`, so the world is reproducible from the module. The seeded world
+lives in `/persist/minecraft/data/seeded`. The default `world` directory created
+on the first run is kept, so switching back is a one-line change:
+
+```nix
+LEVEL = "world";  # and drop SEED to keep the existing world untouched
+```
+
+`LEVEL` is the environment variable for the `level-name` property; the names do
+not match, and an unknown variable such as `LEVEL_NAME` is ignored silently.
+
+Changing `SEED` only affects a world that does not exist yet. To regenerate an
+existing world, stop the service, remove its directory, and start again. Never
+delete the only copy of a world you want to keep; back it up first.
+
+## Gameplay
+
+`DIFFICULTY = "normal"` and `GAMEMODE = "survival"` are set in
+`container.nix`, so a new player starts in survival on normal difficulty.
+`SPAWN_PROTECTION = "0"` disables spawn protection: ops can build in the spawn
+area and hostile mobs can be killed there. Non-ops cannot build there, which is
+also why the protection area stays small even when it is left at the default 16.
+
+Any `server.properties` entry can be set as an environment variable: upper case
+the property and replace the dashes with underscores, so `spawn-protection`
+becomes `SPAWN_PROTECTION`. The image rewrites `server.properties` from these
+variables on every start, so the value in `container.nix` wins over an edit made
+inside the file.
+
 ## Storage
 
 | Host path | Container path | Purpose |
@@ -76,7 +108,6 @@ slugs:
 MODRINTH_PROJECTS = lib.concatStringsSep "," [
   "lithium"
   "ai-improvements"
-  "neruina"
   "zfastnoise"
   "adaptive-performance-tweaks"
   "clumps"
@@ -95,8 +126,7 @@ world.
 | --- | --- | --- |
 | `lithium` | both | Tick, physics and chunk handling baseline |
 | `ai-improvements` | server | Cheaper entity AI pathfinding |
-| `neruina` | both | Entity ticking fixes for mob grinders |
-| `zfastnoise` | both | Faster worldgen noise |
+| `zfastnoise` | both | Faster worldgen noise; conflicts with `anti-xray` and `moonrise-opt` |
 | `adaptive-performance-tweaks` | server | Server tuning knobs; no automatic gain |
 | `clumps` | both | Merges XP orbs, so fewer entities tick |
 | `chunky` | both | Pregenerates the world to avoid exploration lag |

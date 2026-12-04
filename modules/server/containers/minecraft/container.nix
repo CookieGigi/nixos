@@ -35,11 +35,10 @@ in {
         VERSION = "26.2";
         NEOFORGE_VERSION = "26.2.0.88";
         # Server-side performance mods, comma separated Modrinth slugs. Lithium is the
-        # baseline; the rest target entity AI, ticking, worldgen and tuning.
+        # baseline; the rest target entity AI, worldgen and tuning.
         MODRINTH_PROJECTS = lib.concatStringsSep "," [
           "lithium"
           "ai-improvements"
-          "neruina"
           "zfastnoise"
           "adaptive-performance-tweaks"
           "clumps"
@@ -55,8 +54,15 @@ in {
         # any name, including an operator's. Compensate with a whitelist.
         ONLINE_MODE = "FALSE";
         MAX_PLAYERS = "8";
+        # LEVEL maps to the level-name property; its name does not match the
+        # property. The seeded world gets its own directory so the default one
+        # stays on disk and can be restored with LEVEL = "world".
+        LEVEL = "seeded";
+        SEED = "8500081009970950196";
         DIFFICULTY = "normal";
         GAMEMODE = "survival";
+        # No spawn protection: ops can build at spawn and mobs can be killed there.
+        SPAWN_PROTECTION = "0";
         VIEW_DISTANCE = "10";
         SIMULATION_DISTANCE = "8";
         SYNC_CHUNK_UPLOADS = "FALSE";
