@@ -4,9 +4,7 @@ _: {
       ".ssh"
       # GitHub CLI authentication and configuration
       ".config/gh"
-      "Documents"
       "Downloads"
-      "Pictures"
       # Filen two-way sync mirror (live data, ~95G; see programs/backup.nix)
       "Sync"
       "nixos"

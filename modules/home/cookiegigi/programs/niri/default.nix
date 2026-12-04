@@ -61,7 +61,7 @@ in {
 
     (pkgs.writeShellScriptBin "screenshot-region" ''
       set -euo pipefail
-      DIR="$HOME/Pictures/Screenshots"
+      DIR="$HOME/Sync/80_PHOTOS/Screenshots"
       mkdir -p "$DIR"
       FILE="$DIR/Screenshot from $(date "+%Y-%m-%d %H-%M-%S").png"
       grim -g "$(slurp)" "$FILE"
@@ -71,7 +71,7 @@ in {
 
     (pkgs.writeShellScriptBin "screenshot-full" ''
       set -euo pipefail
-      DIR="$HOME/Pictures/Screenshots"
+      DIR="$HOME/Sync/80_PHOTOS/Screenshots"
       mkdir -p "$DIR"
       FILE="$DIR/Screenshot from $(date "+%Y-%m-%d %H-%M-%S").png"
       grim "$FILE"

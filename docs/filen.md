@@ -14,7 +14,7 @@ The drive is organized as a Johnny Decimal tree:
 20_GUILLAUME_FR 21_GUILLAUME_MY   30_NURFARAIN_FR 31_NURFARAIN_MY
 40_HOUSING_FR   41_HOUSING_MY     50_CAR 51_CAR_FR
 60_VOYAGE       61_SORTIE         70_BUDGET 71_IMPOT_FR
-80_PHOTOS (83.6G) 81_VIDEO 82_GAMES 83_BOOKS 85_MAIL
+80_PHOTOS (83.6G) 81_VIDEO 82_GAMES 83_BOOKS 84_NOTES 85_MAIL
 90_BACKUPS (excluded)  99_ARCHIVE
 ```
 
@@ -63,21 +63,33 @@ The initial download is ~95G (dominated by `80_PHOTOS`, 83.6G). It runs in
 the background at low priority; expect hours to a day depending on bandwidth.
 Verify with `du -sh ~/Sync` over time.
 
-## Retiring the old Documents/Pictures (pending)
+## Retired: the old Documents/Pictures (2026-12-04)
 
-`~/Documents` (600M) and `~/Pictures` (66M) are the pre-organization local
-copies — their content already lives in the JD tree (spot-checked:
-`Documents/carte_id.pdf` ↔ `/20_GUILLAUME_FR/01_ID/carte_id.pdf`). After the
-first sync completes and a few files are verified, retire them:
+The pre-organization copies are gone. Everything they held either already
+had a byte-identical cloud twin or was migrated into the JD tree first:
 
-1. Repoint the Obsidian vault (`modules/home/cookiegigi/programs/obsidian.nix`
-   targets `Documents/Obsidian`) at its synced home — pick its JD location
-   first, and don't run two live vaults at once.
-2. Repoint the screenshot scripts in `modules/home/cookiegigi/programs/niri/default.nix`
-   (they write `~/Pictures/Screenshots`; the cloud already has
-   `/80_PHOTOS/Screenshots`).
-3. Delete `~/Documents` and `~/Pictures`, then drop both entries (and
-   `Documents`/`Pictures`) from `modules/home/cookiegigi/persistence.nix`.
+- `Documents/Couple/Couple` — the real Obsidian vault (PARA, 525 files)
+  → `84_NOTES/Couple`; registered in
+  `modules/home/cookiegigi/programs/obsidian.nix` (its `.obsidian` config
+  stays device-local — dotfiles never sync)
+- `Documents/{A1,A2}` (Édito course) → `20_GUILLAUME_FR/50_STUDY/francais/`;
+  A1's git history also lives on GitHub (`CookieGigi/edito-a1`, private —
+  `.git` is dot-excluded from the sync)
+- `Pictures/Screenshots` (105 files) → `80_PHOTOS/Screenshots`, which the
+  niri screenshot scripts now target as their write path
+- `carte_id.pdf` and `Scan_20260514.pdf` were sha256-identical in the cloud
+  (`20_GUILLAUME_FR/01_ID`, `30_NURFARAIN_FR/60_HOUSE`); the May
+  `JDD000727115.pdf` render was superseded by the Sept copy in
+  `30_NURFARAIN_FR/40_VISA/renouvellement/`; `ressource.docx` went with the
+  Édito material; two unidentified loose files went to `00_INBOX`
+- `Pictures/Wallpapers` duplicated the repo copy niri already uses;
+  `Couple/.opencode` (62M agent runtime state) and the empty registered
+  `Documents/Obsidian` vault were dropped as regenerable/stateless
+
+`Documents` and `Pictures` are no longer persisted
+(`modules/home/cookiegigi/persistence.nix`). HM merges `obsidian.json`
+rather than rewriting it, so the stale entry for the old empty vault was
+pruned by hand after the switch.
 
 ## Alternatives not used
 
