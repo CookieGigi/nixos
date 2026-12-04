@@ -1,0 +1,86 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// On-demand mail status for the notification center's Mail row. Deliberately
+// no daemon and no timer: everything is queried when a center is opened.
+// - unread: IMAP UNSEEN from the flake-managed mail-unread script (password
+//   from pass at runtime; STATUS is read-only, so checking never marks mail
+//   as seen, and the count is server-side truth no matter which client read
+//   the mail).
+// - running: Thunderbird, the background mail engine (niri parks it on the
+//   "mail" workspace), is alive. If it was closed, new-mail alerts are
+//   silently off until started again — the Mail row surfaces that.
+Singleton {
+    id: root
+
+    property int unread: -1 // -1 = not checked / unavailable
+    property string error: ""
+    property bool running: false
+    readonly property bool busy: unreadQuery.running || runningQuery.running
+
+    function check() {
+        if (busy)
+            return;
+        root.error = "";
+        unreadQuery.running = true;
+        runningQuery.running = true;
+    }
+
+    function openMail() {
+        if (!root.running)
+            Quickshell.execDetached(["thunderbird"]);
+        // Either way, reveal the "mail" workspace (the niri window-rule
+        // sends Thunderbird there). When TB was started just now, re-check
+        // once it has had time to come up.
+        focusWorkspace.running = true;
+        if (!root.running)
+            recheckTimer.start();
+    }
+
+    Process {
+        id: unreadQuery
+        command: ["mail-unread"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const value = JSON.parse(text);
+                    if (typeof value.error === "string") {
+                        root.unread = -1;
+                        root.error = value.error;
+                    } else if (typeof value.unread === "number") {
+                        root.unread = value.unread;
+                        root.error = "";
+                    } else {
+                        root.unread = -1;
+                        root.error = "bad script output";
+                    }
+                } catch (e) {
+                    root.unread = -1;
+                    root.error = "bad script output";
+                }
+            }
+        }
+    }
+
+    Process {
+        id: runningQuery
+        command: ["pgrep", "-f", "\\.thunderbird-wrapped"]
+        onExited: (code, status) => {
+            root.running = code === 0 && status === 0;
+        }
+    }
+
+    Process {
+        id: focusWorkspace
+        command: ["niri", "msg", "action", "focus-workspace", "mail"]
+    }
+
+    Timer {
+        id: recheckTimer
+        interval: 8000
+        repeat: false
+        onTriggered: root.check()
+    }
+}

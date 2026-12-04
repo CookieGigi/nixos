@@ -21,6 +21,7 @@ PopupBase {
         countedOpen = true;
         Notifications.openCenters++;
         Notifications.refresh();
+        MailStatus.check();
     }
     onClosing: {
         if (countedOpen)
@@ -106,6 +107,44 @@ PopupBase {
                 enabled: Notifications.available && !Notifications.busy && root.entries.length > 0
                 onClicked: Notifications.run(root.showHistory ? ["restore"] : ["dismiss", "--all"])
                 Accessible.name: root.showHistory ? "Restore latest notification" : "Dismiss all active notifications"
+            }
+        }
+
+        // Mail pipeline status (see services/MailStatus.qml): Thunderbird
+        // checks IMAP in the background and mako carries its alerts; the
+        // state is queried on demand when the center opens — no daemon.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            StyledText {
+                text: "\uf0e0"
+                styledSize: 11
+                color: MailStatus.running ? Theme.teal : Theme.peach
+            }
+            StyledText {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                styledSize: 11
+                styledBold: MailStatus.unread > 0
+                wrapMode: Text.Wrap
+                color: !MailStatus.running || MailStatus.unread < 0 ? Theme.peach : MailStatus.busy ? Theme.overlay0 : MailStatus.unread > 0 ? Theme.text : Theme.subtext0
+                text: {
+                    if (MailStatus.busy)
+                        return "Checking mail...";
+                    if (!MailStatus.running)
+                        return "Thunderbird is not running — mail notifications are off";
+                    if (MailStatus.unread < 0)
+                        return MailStatus.error !== "" ? "Unread count unavailable: " + MailStatus.error : "Unread count unavailable";
+                    return MailStatus.unread > 0 ? MailStatus.unread + " unread in Posteo inbox" : "No unread mail";
+                }
+            }
+            Chip {
+                text: MailStatus.running ? "Open" : "Start"
+                onClicked: MailStatus.openMail()
+                Accessible.name: MailStatus.running ? "Open Thunderbird" : "Start Thunderbird"
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: Accessible.name
             }
         }
 

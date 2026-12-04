@@ -1,4 +1,14 @@
-_: {
+{pkgs, ...}: {
+  # On-demand IMAP UNSEEN counter backing the Mail row in the notification
+  # center (quickshell/services/MailStatus.qml runs it when a center is
+  # open). Credentials are read from pass at runtime; nothing sensitive
+  # enters the store.
+  home.packages = [
+    (pkgs.writeShellScriptBin "mail-unread" ''
+      exec ${pkgs.python3}/bin/python3 ${./mail-unread.py} "$@"
+    '')
+  ];
+
   programs.thunderbird = {
     enable = true;
 
