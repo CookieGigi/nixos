@@ -60,6 +60,12 @@ window-rule {
     clip-to-geometry true
 }
 
+// New windows fill the whole screen instead of the default half-width
+// column. Mod+F still toggles a column back to normal width.
+window-rule {
+    open-maximized true
+}
+
 // Thunderbird is the background mail engine for the notification center:
 // it keeps checking IMAP and pushes new-mail alerts through mako. Park it
 // on a dedicated out-of-sight workspace. NB: closing its window would quit
