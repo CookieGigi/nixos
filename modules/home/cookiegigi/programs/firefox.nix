@@ -103,6 +103,10 @@
         default = "ddg";
         privateDefault = "ddg";
         order = ["ddg" "google"];
+        # Firefox rewrites search.json.mozlz4 at runtime; without force the
+        # next activation aborts as soon as the file drifts from the
+        # declared one.
+        force = true;
       };
 
       # -- Extensions ---------------------------------------------------
