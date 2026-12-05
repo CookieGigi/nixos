@@ -34,6 +34,9 @@
         # numbering is internal to the profile and drifts when accounts
         # are re-added.
         "mail.biff.show_alert" = true;
+        # The notification center's mako toast is the only new-mail signal
+        # wanted; the audible biff (default on) stays off.
+        "mail.biff.play_sound" = false;
       };
     };
   };
