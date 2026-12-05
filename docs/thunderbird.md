@@ -49,5 +49,14 @@ OS-keyring integration later.
 ## Persistence
 
 The profile is persisted under `home.persistence."/persist"` as `~/.thunderbird`.
-Losing that directory loses the account config, downloaded messages, and the
-imported OpenPGP secret key, so keep an offline backup after everything works.
+Mail itself is server-side (Posteo IMAP) since the 2026-12-05 migration —
+the entire ProtonMail history lives in the Posteo folders (`02 - Area.*`,
+`04 - Archive.*`, `04 - Archive.Proton` for Proton's old `Archive` sweep,
+merged `Sent`/`Drafts`/`INBOX`; Proton `Spam`/`Trash` deliberately not
+migrated), so a lost profile only loses account config and caches. The
+old profile `4wex219j.default` (178M, no longer used by Thunderbird) is
+still kept because it holds material for the remaining backup items:
+saved passwords (`logins.db`/`key4.db`), address books (`abook*.sqlite`),
+calendar (`calendar-data/`), and the imported OpenPGP secret key
+(`openpgp.sqlite` — the live `cookiegigi` profile has no OpenPGP key yet;
+re-import before deleting the old profile).
