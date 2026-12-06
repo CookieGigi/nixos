@@ -8,6 +8,7 @@
     ../../modules/home
     ./tpm.nix
     ./power.nix
+    ./backlight.nix
   ];
 
   networking.hostName = "xps";
