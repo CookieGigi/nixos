@@ -111,7 +111,7 @@ in {
         # wanted; the audible biff (default on) stays off.
         "mail.biff.play_sound" = false;
         # Catppuccin theme wiring. Side-loaded themes install disabled and
-        # no preference can enable one, so tb-theme-state.py (activation
+        # no preference can enable one, so mozilla-theme-state.py (activation
         # hook below) marks it enabled in the profile's runtime state;
         # this pinned pref keeps that selection declared across restarts.
         "extensions.activeThemeID" = themeId;
@@ -141,7 +141,7 @@ in {
     # no-ops once the state is consistent, skips while Thunderbird is
     # running so a live instance cannot clobber the fix at shutdown.
     activation.tbCatppuccinTheme = lib.hm.dag.entryAfter ["writeBoundary"] ''
-      $DRY_RUN_CMD ${pkgs.python3}/bin/python3 ${./tb-theme-state.py} ensure "$HOME/.thunderbird/cookiegigi" '${themeId}'
+      $DRY_RUN_CMD ${pkgs.python3}/bin/python3 ${./mozilla-theme-state.py} ensure "$HOME/.thunderbird/cookiegigi" '${themeId}'
     '';
 
     persistence."/persist" = {

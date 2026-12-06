@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Ensure the Catppuccin Thunderbird theme is the active one.
+"""Ensure a side-loaded Catppuccin theme is the active one (Firefox/Thunderbird).
 
-Thunderbird has no preference that can enable a side-loaded theme: a
+Neither app has a preference that can enable a side-loaded theme: a
 profile-extensions XPI installs as userDisabled, and the enabled state
 lives in two runtime files that startup reconciles against each other:
 
@@ -14,7 +14,7 @@ the theme enabled/active with userDisabled=false, and every other theme
 Missing `userDisabled: true` on the default theme lets its bootstrap run
 last at startup and it silently wins the rendering.
 
-Usage: tb-theme-state.py ensure <profile-dir> <theme-id>
+Usage: mozilla-theme-state.py ensure <profile-dir> <theme-id>
 """
 
 import json
@@ -61,23 +61,25 @@ def lz4_block_decode(data):
 
 
 def lz4_block_encode_literal(src):
-    """Encode as pure literals: a valid LZ4 block, just uncompressed."""
+    """Encode as pure literals: a valid LZ4 block, just uncompressed.
+
+    Must be a single sequence: in the block format every sequence except
+    the last ends with a match part, so decoders expect literals to be
+    followed by an offset once mid-block. One token covering the whole
+    payload is therefore the only valid all-literal encoding.
+    """
     out = bytearray()
-    i = 0
-    while i < len(src):
-        chunk = src[i : i + 4096]
-        i += len(chunk)
-        lit_len = len(chunk)
-        if lit_len < 15:
-            out.append(lit_len << 4)
-        else:
-            out.append(0xF0)
-            rem = lit_len - 15
-            while rem >= 255:
-                out.append(255)
-                rem -= 255
-            out.append(rem)
-        out += chunk
+    lit_len = len(src)
+    if lit_len < 15:
+        out.append(lit_len << 4)
+    else:
+        out.append(0xF0)
+        rem = lit_len - 15
+        while rem >= 255:
+            out.append(255)
+            rem -= 255
+        out.append(rem)
+    out += src
     return bytes(out)
 
 
@@ -135,20 +137,20 @@ def main():
     _, _, profile, theme_id = sys.argv
     if os.path.exists(os.path.join(profile, "lock")):
         print(
-            f"tb-theme-state: Thunderbird appears to be running on {profile};"
+            f"mozilla-theme-state: the application appears to be running on {profile};"
             " close it and re-run the activation for the theme state to stick"
         )
         return 0
     epath = os.path.join(profile, "extensions.json")
     spath = os.path.join(profile, "addonStartup.json.lz4")
     if not os.path.exists(epath):
-        # Fresh profile: the XPI side-loads on first Thunderbird start and
-        # lands disabled; the next activation fixes the state.
-        print(f"tb-theme-state: {epath} missing, nothing to do yet")
+        # Fresh profile: the XPI side-loads on the application's first start
+        # and lands disabled; the next activation fixes the state.
+        print(f"mozilla-theme-state: {epath} missing, nothing to do yet")
         return 0
     c1 = fix_extensions_json(epath, theme_id)
     c2 = fix_xpi_states(spath, theme_id) if os.path.exists(spath) else False
-    print(f"tb-theme-state: extensions.json {'fixed' if c1 else 'ok'}, "
+    print(f"mozilla-theme-state: extensions.json {'fixed' if c1 else 'ok'}, "
           f"addonStartup.json.lz4 {'fixed' if c2 else 'ok'}")
     return 0
 
