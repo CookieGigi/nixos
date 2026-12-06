@@ -3,12 +3,16 @@
     upstreams:
       groups:
         default:
-          - https://dns10.quad9.net/dns-query
+          # Quad9 withdrew from France: dns10.quad9.net and both bootstrap
+          # IPs are unreachable from FR networks, so blocky SERVFAILed every
+          # query and every container inherited the outage (2026-12-06).
+          # Cloudflare DoH verified live from this network (HTTP 200);
+          # 1.1.1.1 also remains as the host resolv.conf fallback.
+          - https://cloudflare-dns.com/dns-query
       timeout: 2s
 
     bootstrapDns:
-      - tcp+udp:9.9.9.10
-      - tcp+udp:149.112.112.10
+      - tcp+udp:1.1.1.1
 
     blocking:
       denylists:
@@ -43,6 +47,8 @@
         bookorbit.cookiegigi.com: 192.168.1.49
         fileflows.cookiegigi.com: 192.168.1.49
         homeassistant.cookiegigi.com: 192.168.1.49
+        hermes.cookiegigi.com: 192.168.1.49
+        openwebui.cookiegigi.com: 192.168.1.49
         paperless.cookiegigi.com: 192.168.1.49
         jellyfin.cookiegigi.com: 192.168.1.49
 
