@@ -9,6 +9,7 @@
     ./monitoring.nix
     ./monitoring-grafana.nix
     ./storage-layout.nix
+    ./restic-server.nix
     ./container.nix
     ./containers/immich
     ./containers/llama

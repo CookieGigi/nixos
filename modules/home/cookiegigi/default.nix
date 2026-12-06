@@ -22,6 +22,32 @@
       owner = config.users.users.cookiegigi.name;
       mode = "0400";
     };
+
+    # Weekly restic 3-2-1 backup (programs/backup.nix → restic-backup).
+    # The repo password is the ONLY way to read either repo — keep a copy
+    # in Bitwarden (docs/restic-backup.md). The webdav pass is plaintext:
+    # the filen proxy needs it raw and the script derives rclone's
+    # obscured form at runtime (`rclone obscure`).
+    "restic-repo-password" = {
+      sopsFile = ../../../secrets/backup.yaml;
+      owner = config.users.users.cookiegigi.name;
+      mode = "0400";
+    };
+    "restic-rest-password" = {
+      sopsFile = ../../../secrets/backup.yaml;
+      owner = config.users.users.cookiegigi.name;
+      mode = "0400";
+    };
+    "filen-webdav-user" = {
+      sopsFile = ../../../secrets/backup.yaml;
+      owner = config.users.users.cookiegigi.name;
+      mode = "0400";
+    };
+    "filen-webdav-pass" = {
+      sopsFile = ../../../secrets/backup.yaml;
+      owner = config.users.users.cookiegigi.name;
+      mode = "0400";
+    };
   };
 
   home-manager.extraSpecialArgs = {inherit inputs;};

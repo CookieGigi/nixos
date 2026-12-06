@@ -159,6 +159,126 @@
     fi
     echo "mail-backup: done"
   '';
+
+  # ── Weekly restic 3-2-1 backup (docs/restic-backup.md) ────────────────
+  # Copy 1: the live tree on this laptop (/persist/home/cookiegigi —
+  #         exactly the set persistence.nix curates).
+  # Copy 2: the server /backup cold tier (HDD behind medialuks) via its
+  #         restic REST server (modules/server/restic-server.nix) — the
+  #         on-site second medium, with point-in-time history Filen's
+  #         two-way sync cannot give.
+  # Copy 3: a restic repo inside Filen 90_BACKUPS/xps-restic, reached via
+  #         `filen webdav` (localhost proxy) + rclone — the offsite copy.
+  #         Route validated live 2026-12-06: restic init/backup/restore
+  #         through the proxy, sha256-identical round-trip.
+  # Both repos share one repo password (sops: restic-repo-password; the
+  # Bitwarden copy is part of the runbook — without it both repos are
+  # unreadable). `restic copy` replicates snapshots LAN → cloud so the
+  # laptop never re-reads the tree for the cloud copy.
+  resticExcludes = pkgs.writeText "restic-excludes" ''
+    # content-addressed / re-downloadable bulk
+    .cache/uv
+    .cache/opencode
+    **/node_modules
+    **/.venv
+    **/target
+    **/.direnv
+    # game libraries — reinstallable; saves live in ~/Sync/82_GAMES
+    .local/share/Steam
+    Games/Heroic
+    # stores with better copies elsewhere: mail tars in 85_MAIL, the
+    # pnpm archive, regenerable container blobs
+    .local/share/mail-backup
+    Projects/.pnpm-store
+    Projects/homelab/nixos/images/.storage
+    **/.Trash-*
+  '';
+
+  resticScript = pkgs.writeShellScript "restic-backup" ''
+    # Phases are ordered so the on-site copy never depends on the
+    # network beyond the LAN: repo snapshot first, cloud copy second.
+    # A cloud-phase failure fails the unit (hourly retry), but the LAN
+    # repo keeps the new snapshot either way.
+    umask 077
+    export PATH="${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
+    lan_rest="http://192.168.1.49:8200/xps"
+    webdav_port=1901
+
+    export RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password
+    export RESTIC_REST_USERNAME=xps
+    export RESTIC_REST_PASSWORD="$(cat /run/secrets/restic-rest-password)"
+
+    # ── Phase 0: preflight. Exit 75 (EX_TEMPFAIL) when the server is
+    # not reachable — away from home. The unit retries hourly until it
+    # is (catch-up-when-home). ──
+    if ! timeout 5 bash -c "exec 3<>/dev/tcp/192.168.1.49/8200" 2>/dev/null; then
+      echo "restic-backup: server REST port unreachable (away from home?) — will retry" >&2
+      exit 75
+    fi
+
+    # ── Phase 1: LAN repo. First run inits the repo; a wrong password
+    # fails loudly here (snapshots errors, init finds the repo). ──
+    export RESTIC_REPOSITORY="rest:$lan_rest"
+    restic snapshots --quiet >/dev/null 2>&1 || restic init
+    restic backup /persist/home/cookiegigi --exclude-file ${resticExcludes}
+    restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune
+
+    # ── Phase 2: cloud copy through the local `filen webdav` proxy.
+    # The proxy runs only for this phase (trap kills it on any exit);
+    # --w-user/--w-password are its own sops credentials, NOT Filen
+    # account credentials. ──
+    wd_user=$(cat /run/secrets/filen-webdav-user)
+    wd_pass=$(cat /run/secrets/filen-webdav-pass)
+    filen webdav --w-user "$wd_user" --w-password "$wd_pass" \
+      --w-hostname 127.0.0.1 --w-port "$webdav_port" &
+    proxy_pid=$!
+    trap 'kill "$proxy_pid" 2>/dev/null || true' EXIT
+    up=0
+    for _ in $(seq 60); do
+      if timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$webdav_port" 2>/dev/null; then
+        up=1
+        break
+      fi
+      sleep 1
+    done
+    if [ "$up" != 1 ]; then
+      echo "restic-backup: filen webdav proxy did not come up in 60s" >&2
+      exit 1
+    fi
+
+    export RCLONE_CONFIG_FILEN_TYPE=webdav
+    export RCLONE_CONFIG_FILEN_URL="http://127.0.0.1:$webdav_port"
+    export RCLONE_CONFIG_FILEN_VENDOR=other
+    export RCLONE_CONFIG_FILEN_USER="$wd_user"
+    export RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$wd_pass")"
+
+    # Cloud repo first, secondary-repo env second: restic rejects
+    # --from-* for anything but `copy` (rehearsal finding), so the ensure-
+    # init / forget / prune / check commands must not see it.
+    export RESTIC_REPOSITORY="rclone:FILEN:90_BACKUPS/xps-restic"
+    restic snapshots --quiet >/dev/null 2>&1 || restic init
+
+    # The LAN repo is the only rest: repo in play, so RESTIC_REST_* is
+    # unambiguous for the copy source. Note: restic copy takes the SOURCE
+    # password from RESTIC_FROM_PASSWORD_FILE — the global
+    # RESTIC_PASSWORD_FILE does not cover it (caught in rehearsal).
+    export RESTIC_FROM_REPOSITORY="rest:$lan_rest"
+    export RESTIC_FROM_PASSWORD_FILE=/run/secrets/restic-repo-password
+    restic copy
+    unset RESTIC_FROM_REPOSITORY RESTIC_FROM_PASSWORD_FILE
+    restic forget --keep-weekly 8 --keep-monthly 12
+
+    # ── Monthly-ish housekeeping (first run of the month): prune the
+    # cloud repo (WebDAV prune rewrites packs — slow, but 04:15 on the
+    # LAN is free time) and integrity-check both repos. ──
+    if [ "$(date +%d)" -le 07 ]; then
+      restic prune
+      restic check
+      export RESTIC_REPOSITORY="rest:$lan_rest"
+      restic check
+    fi
+    echo "restic-backup: done"
+  '';
 in {
   # Backup tooling (docs/TODO.md → backup):
   # - age: ad-hoc encryption (sops-nix age key lives at
@@ -168,6 +288,10 @@ in {
   home.packages = with pkgs; [
     age
     filen-cli
+    # restic/rclone: the weekly 3-2-1 backup below (rclone is spawned by
+    # restic for the cloud repo backend and by the script for `obscure`)
+    restic
+    rclone
   ];
 
   # Two-way sync of the Filen drive into ~/Sync (runbook: docs/filen.md).
@@ -233,12 +357,43 @@ in {
           IOSchedulingPriority = 7;
         };
       };
+      # Weekly restic 3-2-1 backup (see the let-bindings above for the
+      # design and docs/restic-backup.md for the runbook). Runs after
+      # mail-backup so the fresh ~/Sync/85_MAIL tars are in scope.
+      restic-backup = {
+        Unit = {
+          Description = "Weekly restic 3-2-1 backup (docs/restic-backup.md)";
+          # Away-from-home preflight failures retry hourly; never give up.
+          StartLimitIntervalSec = 0;
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${resticScript}";
+          # First run pushes ~120G to the LAN repo and as much again to
+          # Filen (upload-bandwidth-bound); weekly runs are incremental.
+          TimeoutStartSec = "24h";
+          Restart = "on-failure";
+          RestartSec = "1h";
+          Nice = 10;
+          IOSchedulingClass = "best-effort";
+          IOSchedulingPriority = 7;
+        };
+      };
     };
 
     timers.mail-backup = {
       Unit.Description = "Weekly mail + Thunderbird profile backup";
       Timer = {
         OnCalendar = "Sun 03:00";
+        Persistent = true;
+      };
+      Install.WantedBy = ["timers.target"];
+    };
+
+    timers.restic-backup = {
+      Unit.Description = "Weekly restic backup (server /backup + Filen copy)";
+      Timer = {
+        OnCalendar = "Sun 04:15";
         Persistent = true;
       };
       Install.WantedBy = ["timers.target"];
