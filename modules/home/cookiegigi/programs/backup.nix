@@ -200,7 +200,10 @@
     # A cloud-phase failure fails the unit (hourly retry), but the LAN
     # repo keeps the new snapshot either way.
     umask 077
-    export PATH="${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
+    # bash is on PATH for the /dev/tcp reachability probes below — the
+    # script's own export would otherwise shadow it (found live: the
+    # preflight ENOENT'd on bash and misreported the server as away).
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
     lan_rest="http://192.168.1.49:8200/xps"
     webdav_port=1901
 
