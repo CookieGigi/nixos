@@ -167,6 +167,18 @@ Scope {
             alignment: "left"
         }
 
+        Component {
+            id: trayPopupComponent
+            TrayPopup {}
+        }
+        PopupLoader {
+            id: trayPopup
+            popupComponent: trayPopupComponent
+            screen: modelData
+            anchorWidget: trayWidget
+            alignment: "left"
+        }
+
         FlexboxLayout {
             id: barRow
             direction: FlexboxLayout.Row
@@ -179,7 +191,7 @@ Scope {
                 rightMargin: 16
             }
 
-            // Left: clock + prayer + notifications
+            // Left: clock + prayer + notifications + tray
             FlexboxLayout {
                 justifyContent: FlexboxLayout.JustifyStart
                 columnGap: 8
@@ -198,6 +210,11 @@ Scope {
                 }
                 NotificationWidget {
                     id: notificationWidget
+                    Layout.fillHeight: true
+                    screen: modelData
+                }
+                TrayWidget {
+                    id: trayWidget
                     Layout.fillHeight: true
                     screen: modelData
                 }
@@ -277,5 +294,6 @@ Scope {
         PopupRegistry.register(modelData, "brightness", brightnessPopup);
         PopupRegistry.register(modelData, "battery", batteryPopup);
         PopupRegistry.register(modelData, "notifications", notificationCenter);
+        PopupRegistry.register(modelData, "tray", trayPopup);
     }
 }

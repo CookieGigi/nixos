@@ -115,4 +115,12 @@ ShellRoot {
         command: ["qs", "-c", "splash", "ipc", "call", "splash", "dismiss"]
         running: true
     }
+
+    IpcHandler {
+        target: "tray"
+        function toggle(): void {
+            const screen = Quickshell.screens.find(s => s.primary) ?? Quickshell.screens[0];
+            PopupRegistry.toggle(screen, "tray");
+        }
+    }
 }
