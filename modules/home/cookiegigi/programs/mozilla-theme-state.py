@@ -135,7 +135,10 @@ def main():
         print(__doc__)
         return 1
     _, _, profile, theme_id = sys.argv
-    if os.path.exists(os.path.join(profile, "lock")):
+    if os.path.lexists(os.path.join(profile, "lock")):
+        # On Linux the lock is a symlink whose target is an address string
+        # (e.g. 127.0.0.1:+12345), never a real file, so os.path.exists()
+        # would follow it and miss the running instance.
         print(
             f"mozilla-theme-state: the application appears to be running on {profile};"
             " close it and re-run the activation for the theme state to stick"
