@@ -116,9 +116,12 @@ are all lost, the backups are unreadable by design.
   rclone webdav listing, `restic init/backup/restore` through
   `rclone:FILEN:90_BACKUPS/restic-route-test`, sha256-identical round-trip,
   test repo purged to Filen trash.
-- First real run: pending the server switch (REST server + firewall +
-  htpasswd secret ride `nixos-rebuild switch --flake .#server`); the xps
-  side rides the next xps switch. Verify with `restic snapshots` on both
-  repos, `restic check`, and a `restic restore` spot check byte-compared
-  against the source. Expect the first LAN pass ≈ 1 h and the first Filen
-  copy to be uplink-bound (hours) — `TimeoutStartSec` is 24 h for that.
+- First real run (2026-12-06, ~4.5 h end-to-end): LAN snapshot `344921da`
+  (113.420 GiB, 11:22; backup+forget+prune ≈ 1 h25) on the server repo,
+  cloud copy `00152216` ≈ 3 h10 uplink-bound (~33 packs/min through the
+  proxy), monthly housekeeping branch ran (cloud prune + check on both
+  repos). Verified independently after the run: `restic check` clean on
+  both repos (LAN `1bd417b2`, cloud `a947ca7a`); restore drill on
+  `mail-20261206.tar.zst` (440 MB): LAN `restic restore --verify` in 22 s
+  and cloud `restic dump`, both sha256 `e41f9891…df88f3` identical to the
+  source. Timer armed — next elapse Sun 2026-12-13 04:15.
