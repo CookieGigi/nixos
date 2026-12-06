@@ -75,6 +75,17 @@ Away from home: phase 0 exits 75 when `192.168.1.49:8200` is unreachable
 and the unit retries hourly (`StartLimitIntervalSec = 0`); the cloud phase
 only runs after the LAN phase, so one successful run covers both copies.
 
+## Monitoring
+
+The script runs `set -euo pipefail` — **any** phase failure now fails
+the unit (hourly retry); before the monitoring work a failed
+`restic backup` still reached `echo done` and exited 0. An EXIT trap
+records every run into persisted `~/.local/state/backup-monitor/`
+(`restic.json` + `events.log`), a daily noon `backup-freshness-check`
+timer toasts when the last success is older than 2 months (weekly
+re-nag), and 3 consecutive failures toast immediately. Contract, knobs,
+and test recipes: `docs/backup-monitoring.md`.
+
 ## Restore
 
 ```bash

@@ -34,6 +34,10 @@ _: {
       ".config/filen-cli"
       # mbsync staging Maildir for the weekly mail backup (programs/backup.nix)
       ".local/share/mail-backup"
+      # Backup monitoring state: <job>.json status files, events.log,
+      # freshness nag state (programs/backup.nix → backup-state helper).
+      # Without this every reboot looks like "never backed up".
+      ".local/state/backup-monitor"
     ];
   };
 }

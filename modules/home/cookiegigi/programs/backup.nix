@@ -93,6 +93,25 @@
     # warns, a profile failure fails the unit, neither blocks the other.
     umask 077
     export PATH="${pkgs.coreutils}/bin:${pkgs.gnutar}/bin:${pkgs.zstd}/bin:${pkgs.procps}/bin:${pkgs.isync}/bin"
+    # Same failure discipline + monitoring bookkeeping as restic-backup
+    # (docs/backup-monitoring.md). `warn` stays a success-with-flag: the
+    # tars are still written, only the IMAP pull failed (by design).
+    set -euo pipefail
+    warn=0
+    err_msg=""
+    die() {
+      err_msg="$*"
+      echo "mail-backup: $*" >&2
+      exit 1
+    }
+    trap 'rc=$?
+      st=fail
+      if [ "$rc" -eq 0 ]; then
+        if [ "$warn" -eq 1 ]; then st=warn; else st=ok; fi
+      fi
+      ${backupState} finish mail "$st" "$err_msg" || true
+    ' EXIT
+    ${backupState} start mail
     mail_area="$HOME/Sync/85_MAIL"
     staging="${stagingDir}"
     keep=8
@@ -102,7 +121,7 @@
       ls -1t "$mail_area/$1"-*.tar.zst 2>/dev/null | tail -n +$((keep + 1)) | while read -r f; do
         rm -f -- "$f"
         echo "mail-backup: rotated out $f"
-      done
+      done || true
     }
 
     # ── Phase 1: mail. Thunderbird stays up: mbsync is an independent
@@ -114,13 +133,15 @@
     if mbsync -c ${mbsyncrc} -a; then
       echo "mail-backup: mail pull OK"
     else
+      warn=1
       echo "mail-backup: WARNING: mbsync failed; tarring last-known-good staging" >&2
     fi
     if [ -d "$staging" ]; then
-      tar -C "$staging" -I zstd -cf "$mail_area/mail-$today.tar.zst" .
+      tar -C "$staging" -I zstd -cf "$mail_area/mail-$today.tar.zst" . \
+        || die "mail tar failed"
       rotate mail
     else
-      echo "mail-backup: WARNING: staging dir absent — mail tar skipped" >&2
+      die "staging dir absent — mail tar skipped"
     fi
 
     # ── Phase 2: profile. Thunderbird is the always-on background mail
@@ -130,29 +151,30 @@
     tb_was_up=0
     if pgrep -f '\.thunderbird-wrapped' >/dev/null 2>&1; then
       tb_was_up=1
-      pkill -TERM -f '\.thunderbird-wrapped'
+      pkill -TERM -f '\.thunderbird-wrapped' || true
       exited=0
       for _ in $(seq 60); do
         pgrep -f '\.thunderbird-wrapped' >/dev/null 2>&1 || { exited=1; break; }
         sleep 0.5
       done
       if [ "$exited" != 1 ]; then
-        echo "mail-backup: Thunderbird ignored SIGTERM for 30s — profile tar skipped" >&2
-        exit 1
+        die "Thunderbird ignored SIGTERM for 30s — profile tar skipped"
       fi
     fi
     tar -C "$HOME/.thunderbird" \
       --exclude='*/ImapMail' \
       --exclude='*/global-messages-db.sqlite*' \
       --exclude='*/cache2' \
-      -I zstd -cf "$mail_area/thunderbird-profile-$today.tar.zst" .
+      -I zstd -cf "$mail_area/thunderbird-profile-$today.tar.zst" . \
+      || die "thunderbird profile tar failed"
     rotate thunderbird-profile
     if [ "$tb_was_up" = 1 ]; then
       # Restart inside its own user unit: a oneshot service's cgroup is
       # killed when the unit stops, systemd-run escapes it (--collect
       # garbage-collects the dead unit afterwards). The niri window rule
       # parks the new window back on the "mail" workspace.
-      ${pkgs.systemd}/bin/systemd-run --user --collect --unit=thunderbird-mail-engine ${pkgs.thunderbird}/bin/thunderbird
+      ${pkgs.systemd}/bin/systemd-run --user --collect --unit=thunderbird-mail-engine ${pkgs.thunderbird}/bin/thunderbird \
+        || echo "mail-backup: WARNING: systemd-run failed to restart Thunderbird" >&2
       sleep 2
       pgrep -f '\.thunderbird-wrapped' >/dev/null 2>&1 \
         || echo "mail-backup: WARNING: Thunderbird did not come back up" >&2
@@ -175,6 +197,158 @@
   # Bitwarden copy is part of the runbook — without it both repos are
   # unreadable). `restic copy` replicates snapshots LAN → cloud so the
   # laptop never re-reads the tree for the cloud copy.
+  # ── Monitoring foundation (docs/backup-monitoring.md) ────────────────
+  # Machine-readable contract for the (future) quickshell indicator and
+  # the daily freshness check. One writer per file: restic.json ←
+  # resticScript only, mail.json ← the mail backup only, freshness.json
+  # ← the freshness check only; events.log is append-only (one printf per
+  # event, single-write appends are atomic). The journal keeps the
+  # full-fidelity history — these files are the compact, persisted record
+  # the indicator will read.
+  stateDir = "${config.home.homeDirectory}/.local/state/backup-monitor";
+
+  # Shared bookkeeping: read-modify-write <job>.json (atomic tmp+mv so a
+  # reader never sees partial JSON), append events.log, fire the
+  # 3-consecutive-failures toast. Never `set -e`, always exit 0 —
+  # bookkeeping must not be able to fail a backup. Corrupt or missing
+  # state resets to a fresh skeleton. Repeated identical results (the
+  # hourly away-retry, a night of failed retries) append one events.log
+  # line on transition only; the journal holds every attempt.
+  backupState = pkgs.writeShellScript "backup-state" ''
+    set -u
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin:${pkgs.libnotify}/bin"
+    # notify-send needs the user bus; timer units may not carry the
+    # session environment.
+    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+    state_dir="${stateDir}"
+    events="$state_dir/events.log"
+    cmd="''${1:-}"
+    job="''${2:-}"
+    if [ -z "$cmd" ] || [ -z "$job" ]; then
+      echo "usage: backup-state {start|finish} <job> [status] [detail]" >&2
+      exit 64
+    fi
+    mkdir -p "$state_dir"
+    state="$state_dir/$job.json"
+    now=$(date +%s)
+    fresh='{"status":"unknown","started_at":null,"finished_at":null,"duration_s":null,"last_success_ts":null,"consecutive_failures":0,"last_error":null}'
+    cur=$(cat "$state" 2>/dev/null || true)
+    if [ -z "$cur" ] || ! jq -e . >/dev/null 2>&1 <<<"$cur"; then cur="$fresh"; fi
+
+    if [ "$cmd" = "start" ]; then
+      tmp="$state.$now.tmp"
+      jq --argjson now "$now" '.status="running" | .started_at=$now | .finished_at=null | .duration_s=null' \
+        <<<"$cur" > "$tmp" 2>/dev/null && mv "$tmp" "$state" || rm -f "$tmp"
+      exit 0
+    fi
+
+    status="''${3:-}"
+    detail="''${4:-}"
+    case "$status" in
+      ok | warn | fail | waiting) ;;
+      *) echo "backup-state: unknown status '$status'" >&2; status="fail" ;;
+    esac
+    old_cf=$(jq -r '.consecutive_failures // 0' <<<"$cur" 2>/dev/null || echo 0)
+    new_cf="$old_cf"
+    case "$status" in
+      ok | warn) new_cf=0 ;;
+      fail) new_cf=$((old_cf + 1)) ;;
+      waiting) : ;;
+    esac
+    duration=$(jq -r --argjson now "$now" 'if .started_at != null then ($now - .started_at) else 0 end' \
+      <<<"$cur" 2>/dev/null || echo 0)
+    tmp="$state.$now.tmp"
+    jq --arg s "$status" --arg err "$detail" --argjson now "$now" \
+      --argjson cf "$new_cf" --argjson dur "$duration" \
+      '.status=$s | .finished_at=$now | .duration_s=$dur
+       | .last_success_ts = (if ($s == "ok" or $s == "warn") then $now else .last_success_ts end)
+       | .consecutive_failures=$cf
+       | .last_error = (if $s == "fail" then (if $err == "" then "unit failed (see journal)" else $err end) else null end)' \
+      <<<"$cur" > "$tmp" 2>/dev/null && mv "$tmp" "$state" || rm -f "$tmp"
+
+    prev_st=$(jq -r '.status // empty' <<<"$cur" 2>/dev/null || true)
+    if [ "$status" = "ok" ] || [ "$status" = "warn" ] || [ "$status" != "$prev_st" ]; then
+      event="$status ''${duration}s"
+      if [ -n "$detail" ]; then event="$event $detail"; fi
+      printf '%s %s %s\n' "$(date -Is)" "$job" "$event" >> "$events"
+    fi
+
+    # Toast on the transition into 3 consecutive failures: with the
+    # hourly retry that means "~3 h persistently failing". One-off
+    # failures self-heal silently but stay visible in state + events.
+    if [ "$status" = "fail" ] && [ "$old_cf" -lt 3 ] && [ "$new_cf" -ge 3 ]; then
+      notify-send -u critical -a "Backup" \
+        "Backup failing: $job backup" \
+        "3 consecutive failures. ''${detail}See: journalctl --user -u $job-backup" 2>/dev/null || true
+    fi
+    exit 0
+  '';
+
+  # Daily stale / never-run / zombie-run detector (unit + timer below).
+  # Toasts on the transition, re-nags weekly, logs recovery. Read-only
+  # towards the job state files (single-writer rule).
+  freshnessCheck = pkgs.writeShellScript "backup-freshness-check" ''
+        set -u
+        export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin:${pkgs.libnotify}/bin"
+        export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+        state_dir="${stateDir}"
+        events="$state_dir/events.log"
+        now=$(date +%s)
+        threshold=$((61 * 86400))   # > 2 months without a success → alert
+        zombie_after=$((26 * 3600)) # "running" longer than a day → killed run
+        renag_after=$((7 * 86400))  # repeat the stale toast weekly, not daily
+        msg=""
+        for job in restic mail; do
+          f="$state_dir/$job.json"
+          if [ ! -s "$f" ]; then
+            msg="$msg$job: no backup state recorded yet (first run pending?)
+    "
+            continue
+          fi
+          ts=$(jq -r '.last_success_ts // empty' "$f" 2>/dev/null)
+          if [ -z "$ts" ]; then
+            msg="$msg$job: no successful backup recorded yet
+    "
+            continue
+          fi
+          age=$((now - ts))
+          if [ "$age" -gt "$threshold" ]; then
+            msg="$msg$job: last successful backup $((age / 86400)) days ago
+    "
+          fi
+          st=$(jq -r '.status // empty' "$f" 2>/dev/null)
+          sa=$(jq -r '.started_at // empty' "$f" 2>/dev/null)
+          if [ "$st" = "running" ] && [ -n "$sa" ] && [ $((now - sa)) -gt "$zombie_after" ]; then
+            msg="$msg$job: stale running state since $(date -Is -d "@$sa") (interrupted run; next start resets it)
+    "
+          fi
+        done
+        fresh='{"alerting":false,"last_alert_ts":null}'
+        fr=$(cat "$state_dir/freshness.json" 2>/dev/null || true)
+        if [ -z "$fr" ] || ! jq -e . >/dev/null 2>&1 <<<"$fr"; then fr="$fresh"; fi
+        if [ -n "$msg" ]; then
+          last=$(jq -r '.last_alert_ts // empty' <<<"$fr")
+          send=1
+          if [ -n "$last" ] && [ "$((now - last))" -lt "$renag_after" ]; then send=0; fi
+          if [ "$send" = 1 ]; then
+            printf '%s fresh stale %s\n' "$(date -Is)" "$(printf '%s' "$msg" | tr '\n' ';')" >> "$events"
+            notify-send -u critical -a "Backup" "Backup attention needed" "$msg" 2>/dev/null || true
+            tmp="$state_dir/freshness.json.$now.tmp"
+            jq --argjson now "$now" '.alerting=true | .last_alert_ts=$now' \
+              <<<"$fr" > "$tmp" 2>/dev/null && mv "$tmp" "$state_dir/freshness.json" || rm -f "$tmp"
+          fi
+        else
+          was=$(jq -r '.alerting // false' <<<"$fr")
+          if [ "$was" = "true" ]; then
+            printf '%s fresh ok backups fresh again\n' "$(date -Is)" >> "$events"
+          fi
+          tmp="$state_dir/freshness.json.$now.tmp"
+          jq '.alerting=false | .last_alert_ts=null' \
+            <<<"$fr" > "$tmp" 2>/dev/null && mv "$tmp" "$state_dir/freshness.json" || rm -f "$tmp"
+        fi
+        exit 0
+  '';
+
   resticExcludes = pkgs.writeText "restic-excludes" ''
     # content-addressed / re-downloadable bulk
     .cache/uv
@@ -197,13 +371,38 @@
   resticScript = pkgs.writeShellScript "restic-backup" ''
     # Phases are ordered so the on-site copy never depends on the
     # network beyond the LAN: repo snapshot first, cloud copy second.
-    # A cloud-phase failure fails the unit (hourly retry), but the LAN
-    # repo keeps the new snapshot either way.
+    # Any phase failure fails the unit (hourly retry), but the LAN repo
+    # keeps the new snapshot either way.
     umask 077
     # bash is on PATH for the /dev/tcp reachability probes below — the
     # script's own export would otherwise shadow it (found live: the
     # preflight ENOENT'd on bash and misreported the server as away).
     export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
+    # Fail on the first real error (docs/backup-monitoring.md): before
+    # this a failed `restic backup` still reached `echo done` and the
+    # unit exited 0 — success was a lie. The two intentional `||` chains
+    # (snapshots || init, the preflight) keep their semantics; every
+    # other fallible command dies with a message the trap records.
+    set -euo pipefail
+    # ── Monitoring bookkeeping: the EXIT trap records the real result
+    # (ok / waiting / fail) into ~/.local/state/backup-monitor/ (see
+    # docs/backup-monitoring.md). proxy_pid stays empty until phase 2.
+    # A systemd kill (24 h timeout) bypasses the trap: the freshness
+    # check flags the leftover "running" state after 26 h.
+    proxy_pid=""
+    err_msg=""
+    die() {
+      err_msg="$*"
+      echo "restic-backup: $*" >&2
+      exit 1
+    }
+    trap 'rc=$?
+      if [ -n "$proxy_pid" ]; then kill "$proxy_pid" 2>/dev/null || true; fi
+      st=fail
+      if [ "$rc" -eq 0 ]; then st=ok; elif [ "$rc" -eq 75 ]; then st=waiting; fi
+      ${backupState} finish restic "$st" "$err_msg" || true
+    ' EXIT
+    ${backupState} start restic
     lan_rest="http://192.168.1.49:8200/xps"
     webdav_port=1901
 
@@ -222,9 +421,12 @@
     # ── Phase 1: LAN repo. First run inits the repo; a wrong password
     # fails loudly here (snapshots errors, init finds the repo). ──
     export RESTIC_REPOSITORY="rest:$lan_rest"
-    restic snapshots --quiet >/dev/null 2>&1 || restic init
-    restic backup /persist/home/cookiegigi --exclude-file ${resticExcludes}
-    restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune
+    restic snapshots --quiet >/dev/null 2>&1 || restic init \
+      || die "restic init/repo check failed (LAN repo)"
+    restic backup /persist/home/cookiegigi --exclude-file ${resticExcludes} \
+      || die "restic backup failed (LAN repo)"
+    restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune \
+      || die "restic forget/prune failed (LAN repo)"
 
     # ── Phase 2: cloud copy through the local `filen webdav` proxy.
     # The proxy runs only for this phase (trap kills it on any exit);
@@ -235,7 +437,6 @@
     filen webdav --w-user "$wd_user" --w-password "$wd_pass" \
       --w-hostname 127.0.0.1 --w-port "$webdav_port" &
     proxy_pid=$!
-    trap 'kill "$proxy_pid" 2>/dev/null || true' EXIT
     up=0
     for _ in $(seq 60); do
       if timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$webdav_port" 2>/dev/null; then
@@ -245,8 +446,7 @@
       sleep 1
     done
     if [ "$up" != 1 ]; then
-      echo "restic-backup: filen webdav proxy did not come up in 60s" >&2
-      exit 1
+      die "filen webdav proxy did not come up in 60s"
     fi
 
     export RCLONE_CONFIG_FILEN_TYPE=webdav
@@ -259,7 +459,8 @@
     # --from-* for anything but `copy` (rehearsal finding), so the ensure-
     # init / forget / prune / check commands must not see it.
     export RESTIC_REPOSITORY="rclone:FILEN:90_BACKUPS/xps-restic"
-    restic snapshots --quiet >/dev/null 2>&1 || restic init
+    restic snapshots --quiet >/dev/null 2>&1 || restic init \
+      || die "restic init/repo check failed (cloud repo)"
 
     # The LAN repo is the only rest: repo in play, so RESTIC_REST_* is
     # unambiguous for the copy source. Note: restic copy takes the SOURCE
@@ -267,18 +468,19 @@
     # RESTIC_PASSWORD_FILE does not cover it (caught in rehearsal).
     export RESTIC_FROM_REPOSITORY="rest:$lan_rest"
     export RESTIC_FROM_PASSWORD_FILE=/run/secrets/restic-repo-password
-    restic copy
+    restic copy || die "restic copy to cloud repo failed"
     unset RESTIC_FROM_REPOSITORY RESTIC_FROM_PASSWORD_FILE
-    restic forget --keep-weekly 8 --keep-monthly 12
+    restic forget --keep-weekly 8 --keep-monthly 12 \
+      || die "restic forget failed (cloud repo)"
 
     # ── Monthly-ish housekeeping (first run of the month): prune the
     # cloud repo (WebDAV prune rewrites packs — slow, but 04:15 on the
     # LAN is free time) and integrity-check both repos. ──
     if [ "$(date +%d)" -le 07 ]; then
-      restic prune
-      restic check
+      restic prune || die "restic prune failed (cloud repo)"
+      restic check || die "restic check failed (cloud repo)"
       export RESTIC_REPOSITORY="rest:$lan_rest"
-      restic check
+      restic check || die "restic check failed (LAN repo)"
     fi
     echo "restic-backup: done"
   '';
@@ -382,6 +584,17 @@ in {
           IOSchedulingPriority = 7;
         };
       };
+
+      # Daily freshness check (docs/backup-monitoring.md): stale backups
+      # (> 2 months), never-run state, or a zombie "running" left by a
+      # killed run. Toasts on transition, re-nags weekly, logs recovery.
+      backup-freshness-check = {
+        Unit.Description = "Backup freshness check (docs/backup-monitoring.md)";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${freshnessCheck}";
+        };
+      };
     };
 
     timers.mail-backup = {
@@ -397,6 +610,17 @@ in {
       Unit.Description = "Weekly restic backup (server /backup + Filen copy)";
       Timer = {
         OnCalendar = "Sun 04:15";
+        Persistent = true;
+      };
+      Install.WantedBy = ["timers.target"];
+    };
+
+    # Noon: the laptop is most likely awake and attended. Persistent
+    # covers sleep-through days — the check runs on the next wake.
+    timers.backup-freshness-check = {
+      Unit.Description = "Daily backup freshness check";
+      Timer = {
+        OnCalendar = "12:00";
         Persistent = true;
       };
       Install.WantedBy = ["timers.target"];
