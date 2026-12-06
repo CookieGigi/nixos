@@ -13,7 +13,7 @@ carries them to the cloud (see `docs/filen.md`):
 | Tar | Content | Typical size |
 |---|---|---|
 | `mail-YYYYMMDD.tar.zst` | Both IMAP accounts (posteo, orange) as a Maildir pulled by mbsync into `~/.local/share/mail-backup/` | ~350 MB |
-| `thunderbird-profile-YYYYMMDD.tar.zst` | `~/.thunderbird` minus `4wex219j.default` (retired old profile), `*/ImapMail`, `*/global-messages-db.sqlite*`, `*/cache2` | ~15 MB |
+| `thunderbird-profile-YYYYMMDD.tar.zst` | `~/.thunderbird` minus `*/ImapMail`, `*/global-messages-db.sqlite*`, `*/cache2` (the retired `4wex219j.default` profile was deleted 2026-12-06 — see `docs/thunderbird.md`) | ~15 MB |
 
 Rotation keeps the newest **8** of each (~2 months); deletions propagate to
 the Filen trash, so a mail deleted on the server stays recoverable from any

@@ -142,7 +142,6 @@
       fi
     fi
     tar -C "$HOME/.thunderbird" \
-      --exclude='./4wex219j.default' \
       --exclude='*/ImapMail' \
       --exclude='*/global-messages-db.sqlite*' \
       --exclude='*/cache2' \

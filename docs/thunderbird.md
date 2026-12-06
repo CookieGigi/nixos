@@ -53,10 +53,19 @@ Mail itself is server-side (Posteo IMAP) since the 2026-12-05 migration —
 the entire ProtonMail history lives in the Posteo folders (`02 - Area.*`,
 `04 - Archive.*`, `04 - Archive.Proton` for Proton's old `Archive` sweep,
 merged `Sent`/`Drafts`/`INBOX`; Proton `Spam`/`Trash` deliberately not
-migrated), so a lost profile only loses account config and caches. The
-old profile `4wex219j.default` (178M, no longer used by Thunderbird) is
-still kept because it holds material for the remaining backup items:
-saved passwords (`logins.db`/`key4.db`), address books (`abook*.sqlite`),
-calendar (`calendar-data/`), and the imported OpenPGP secret key
-(`openpgp.sqlite` — the live `cookiegigi` profile has no OpenPGP key yet;
-re-import before deleting the old profile).
+migrated), so a lost profile only loses account config and caches.
+The old profile `4wex219j.default` (178M) was deleted 2026-12-06 with no
+archive copy — everything in it was regenerable (152M orange `ImapMail`
+cache, gloda index), already backed up elsewhere (passwords → Bitwarden,
+address books → `~/Sync/85_MAIL/thunderbird-addressbooks-20261205`,
+calendar-data held 0 events), or dead: `openpgp.sqlite` only carried
+key-acceptance records (no key material), and `secring.gpg`'s RSA-3072
+key `0xA7CD68BC41906371` was a same-day twin of the live profile's own
+key, created 18 min earlier and bound to the retired identity, with a
+passphrase recorded nowhere on this box — never usable, never used.
+The live profile's OpenPGP key is `0x30EE3134842D2C83` (uid
+`gcreusot@posteo.com`, created 2026-11-05 by the key wizard, bound via
+`mail.identity.id1.openpgp_key_id`); its passphrase is likewise stored
+nowhere on this box — `encrypted-openpgp-passphrase.txt` in the profile
+is the ProtonMail-export passphrase (Bitwarden note "Proton export
+OpenPGP passphrase"), not the key's.
