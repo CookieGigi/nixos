@@ -2,7 +2,6 @@
   pkgs,
   inputs,
   config,
-  lib,
   ...
 }: let
   # Shared background (modules/home/cookiegigi/theme.nix). The theme's
@@ -14,16 +13,16 @@
   # "old" release — the repo's only published XPI artifacts (the current
   # README only offers Firefox Color links). The XPI is installed
   # byte-identical: unlike Thunderbird, release Firefox enforces AMO
-  # signatures on side-loaded add-ons, so the base/crust → background
-  # retint happens through userChrome/userContent variable overrides
-  # instead of manifest substitution.
+  # signatures on add-ons, so the base/crust → background retint happens
+  # through userChrome/userContent variable overrides instead of manifest
+  # substitution.
   themeXpi = pkgs.fetchurl {
     url = "https://github.com/catppuccin/firefox/releases/download/old/catppuccin_macchiato_teal.xpi";
     sha256 = "sha256-5s6pIZHWqUximyZUte/EKvJA2b+FeCmCe8vq5lqEC6s=";
   };
   # applications.gecko.id from the XPI manifest. The derivation asserts the
-  # pinned XPI still carries this ID because the activation hook and the
-  # runtime state files below must reference the same one.
+  # pinned XPI still carries this ID because the ExtensionSettings policy
+  # below keys on it (Firefox refuses to install on ID mismatch).
   themeId = "{658bd4ed-c245-454a-8fd6-fd9de5e1b046}";
 
   catppuccinTheme =
@@ -38,9 +37,7 @@
         echo "theme id drifted: expected ${themeId}, got $extId" >&2
         exit 1
       fi
-      outDir="$out/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}"
-      mkdir -p "$outDir"
-      cp ${themeXpi} "$outDir/${themeId}.xpi"
+      install -Dm644 ${themeXpi} "$out/catppuccin-macchiato-teal.xpi"
     '';
 
   # Retint of the theme's macchiato base (#24273a) and crust (#181926)
@@ -104,6 +101,16 @@ in {
       SearchSuggestEnabled = false;
       OverrideFirstRunPage = "";
       OverridePostUpdatePage = "";
+      # Catppuccin theme wiring. force_installed installs (and, for themes,
+      # enables — see onInstallEnded in toolkit's PoliciesHelpers
+      # installAddonFromURL) at every startup straight from the store, so no
+      # profile state surgery is needed. The profile-side-loaded XPI approach
+      # used by thunderbird.nix does not work here: side-loaded themes land
+      # userDisabled and would still need the state-file fix.
+      ExtensionSettings.${themeId} = {
+        installation_mode = "force_installed";
+        install_url = "file://${catppuccinTheme}/catppuccin-macchiato-teal.xpi";
+      };
     };
 
     # ------------------------------------------------------------------
@@ -210,18 +217,9 @@ in {
         multi-account-containers
         consent-o-matic
         port-authority
-        catppuccinTheme
       ];
     };
   };
-
-  # Keep the theme selected in Firefox's runtime state
-  # (extensions.json + addonStartup.json.lz4). Runs on every activation;
-  # no-ops once the state is consistent, skips while Firefox is running
-  # so a live instance cannot clobber the fix at shutdown.
-  home.activation.firefoxCatppuccinTheme = lib.hm.dag.entryAfter ["writeBoundary"] ''
-    $DRY_RUN_CMD ${pkgs.python3}/bin/python3 ${./mozilla-theme-state.py} ensure "$HOME/.mozilla/firefox/cookiegigi" '${themeId}'
-  '';
 
   home.persistence."/persist" = {
     directories = [
