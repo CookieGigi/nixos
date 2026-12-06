@@ -243,6 +243,24 @@
           });
       };
 
+      rotate-authelia-password = {
+        type = "app";
+        meta.description = "Rotate an Authelia user password hash in encrypted secrets";
+        program = let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+          pkgs.lib.getExe (pkgs.writeShellApplication {
+            name = "rotate-authelia-password";
+            runtimeInputs = with pkgs; [
+              sops
+              jq
+              coreutils
+              (python3.withPackages (ps: [ps.argon2-cffi]))
+            ];
+            text = builtins.readFile ./scripts/rotate-authelia-password.sh;
+          });
+      };
+
       bootstrap-zot = {
         type = "app";
         meta.description = "Bootstrap encrypted Zot publisher credentials";

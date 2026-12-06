@@ -155,6 +155,57 @@ Manage users and password hashes through encrypted `authelia-users`, then deploy
 do not edit the generated `/run/secrets` file. SMTP is a future change, not part of
 this initial local-notifier deployment.
 
+## Password Rotation
+
+Password change/reset endpoints are disabled; rotate a password through the
+encrypted users file with the flake app, from the repository root:
+
+```sh
+nix run path:.#rotate-authelia-password
+```
+
+It prompts on a private TTY for the username and the new password (twice),
+hashes it with the same Argon2id profile as bootstrap (`m=65536,t=3,p=4`),
+updates only that user's hash inside `authelia-users`, and preserves every
+other encrypted entry. No credential reaches argv, environment variables, or
+unencrypted disk. **Commit and push the encrypted change before activating
+it.** Activate with the normal server switch and then
+`sudo systemctl restart authelia`; sessions are in-memory, so a restart signs
+every user out.
+
+While the server has no external DNS (and its checkout is behind `main`), a
+rebuild to the merged `main` cannot fetch the new locked nixpkgs. Rotate and
+activate without a rebuild instead:
+
+1. On a connected machine, build the app and copy its closure to the server:
+   `nix run path:.#rotate-authelia-password` from a directory without
+   `.sops.yaml` builds it and fails harmlessly; then
+   `out=$(nix eval --raw path:.#apps.x86_64-linux.rotate-authelia-password.program)` and
+   `nix copy --to ssh-ng://server "${out%/*/*}"` (stripping `/bin/<name>`).
+2. Stage `.sops.yaml` and `secrets/secrets.yaml` from the current `main` in a
+   root-only directory on the server (the age key is readable by root only),
+   run the app there as root, and commit the updated encrypted file from the
+   repository on the connected machine.
+3. Re-render the users file and activate it as root (sops/jq from the nix
+   store), verifying the pre-rotation render is byte-identical to the live
+   `/run/secrets/authelia-users` first:
+
+   ```sh
+   umask 077
+   sops decrypt --input-type yaml --output-type json secrets/secrets.yaml |
+     jq -er '."authelia-users"' > /run/secrets/authelia-users.new
+   install -o authelia -g authelia -m 0400 /run/secrets/authelia-users.new /run/secrets/authelia-users
+   rm -f /run/secrets/authelia-users.new
+   systemctl restart authelia
+   ```
+
+The manual `/run/secrets` push is an activation shortcut for the offline
+server only: the encrypted source in git is updated first, and the next
+regular switch re-renders the identical content. Once server egress works,
+sync the checkout (`git pull` → switch) and use the plain switch-and-restart
+flow above. When restoring `/run/secrets` manually, never edit the file in
+place with the container running: install first, then restart.
+
 ## Recovery And Rotation
 
 Persisted identity state lives directly on the persistent filesystem at
