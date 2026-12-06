@@ -32,6 +32,8 @@ _: {
       ".config/StardewValley"
       # Filen CLI credentials + session (backup uploads)
       ".config/filen-cli"
+      # mbsync staging Maildir for the weekly mail backup (programs/backup.nix)
+      ".local/share/mail-backup"
     ];
   };
 }
