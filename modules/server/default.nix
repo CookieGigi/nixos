@@ -13,6 +13,8 @@
     ./containers/immich
     ./containers/llama
     ./containers/speaches
+    ./containers/docling
+    ./containers/openfoodfacts-mcp
     ./containers/open-webui
     ./containers/searxng
     ./containers/hermes
@@ -27,5 +29,7 @@
     ./containers/home-assistant
     ./containers/paperless
     ./containers/jellyfin
+    ./containers/wger
+    ./containers/minecraft
   ];
 }

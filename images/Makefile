@@ -1,2 +1,9 @@
+CADDY_IMAGE := zot.cookiegigi.com/caddy-cloudflare:2.11.4
+PODMAN := podman --root "$(CURDIR)/.storage"
+
+.PHONY: caddy
 caddy:
-	 cd caddy && TMPDIR=./tmp podman build  -t zot.cookiegigi.com:5050/caddy-cloudflare:2.11.4 . && podman push --tls-verify=false zot.cookiegigi.com:5050/caddy-cloudflare:2.11.4
+	# Keep both temporary blobs and unpacked image layers off the root tmpfs.
+	mkdir -p .tmp
+	TMPDIR="$(CURDIR)/.tmp" $(PODMAN) build -t $(CADDY_IMAGE) caddy
+	TMPDIR="$(CURDIR)/.tmp" $(PODMAN) push --digestfile caddy-cloudflare.digest $(CADDY_IMAGE)

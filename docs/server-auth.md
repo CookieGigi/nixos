@@ -12,8 +12,9 @@ Caddy terminates HTTPS using the existing Cloudflare DNS-01 configuration.
 | Immich | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 | Paperless | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 
-Other services are unchanged. This does not add registry authentication to Zot or
-API authentication to Llama, and does not replace Jellyfin/Home Assistant login.
+Zot uses native publisher authentication for its registry API and Authelia for
+its web UI; see [Zot Registry Security](zot-security.md). This does not add API
+authentication to Llama or replace Jellyfin/Home Assistant login.
 Local application passwords bypass IdP MFA intentionally as a recovery path.
 
 ## Network Boundary
@@ -27,8 +28,10 @@ matcher for the actual VPN before relying on remote access.
 Keep router port forwarding disabled and block public IPv6 ingress. A private
 upstream proxy or router that source-NATs Internet requests can conceal their
 origin from Caddy; the application matcher is not a replacement for perimeter
-firewall policy. Do not put these routes behind a public tunnel. Split DNS and
-LAN/VPN connectivity are required on browsers and mobile devices.
+firewall policy. Never route a public tunnel to the normal Caddy listeners: it
+can appear as a private source. The dedicated tunnel listener permits only
+Authelia, Immich, and wger (see [Cloudflare Tunnel](cloudflare-tunnel.md)).
+Other routes still require split DNS and LAN/VPN connectivity.
 
 Authelia has an internal network shared only with Caddy and no published port.
 Caddy reaches the four applications by container DNS. Ports 4000, 5000, 2283 and

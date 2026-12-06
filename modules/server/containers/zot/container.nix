@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  config,
+  pkgs,
+  ...
+}: let
   zotConf = pkgs.writeText "config.json" ''
     {
       "storage": {
@@ -7,10 +11,30 @@
       "http": {
         "address": "0.0.0.0",
         "port": "5000",
-        "compat": ["docker2s2"]
+        "compat": ["docker2s2"],
+        "auth": {
+          "htpasswd": { "path": "/run/secrets/zot-htpasswd" },
+          "failDelay": 5
+        },
+        "accessControl": {
+          "repositories": {
+            "**": {
+              "anonymousPolicy": ["read"],
+              "defaultPolicy": ["read"]
+            },
+            "caddy-cloudflare": {
+              "anonymousPolicy": ["read"],
+              "defaultPolicy": ["read"],
+              "policies": [{
+                "users": ["caddy-publisher"],
+                "actions": ["read", "create", "update"]
+              }]
+            }
+          }
+        }
       },
       "log": {
-        "level": "debug"
+        "level": "info"
       },
       "extensions": {
         "sync": {
@@ -77,6 +101,7 @@ in {
       # Keep bootstrap and pull-through mirrors local; Caddy uses zot.network.
       PublishPort=127.0.0.1:5050:5000
       Volume=${zotConf}:/etc/zot/config.json:ro
+      Volume=${config.sops.secrets."zot-htpasswd".path}:/run/secrets/zot-htpasswd:ro
       Volume=/persist/zot/registry:/var/lib/registry
       UserNS=keep-id:uid=50,gid=50
       Environment=TZ=Europe/Paris

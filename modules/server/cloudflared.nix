@@ -3,7 +3,7 @@
   pkgs,
   ...
 }: {
-  sops.secrets."cloudflared-tunnel-token" = {};
+  sops.secrets."cloudflared-tunnel-token".restartUnits = ["cloudflared.service"];
 
   systemd.services.cloudflared = {
     description = "Cloudflare Tunnel";
@@ -17,9 +17,19 @@
       Restart = "on-failure";
       RestartSec = "5s";
       NoNewPrivileges = true;
+      CapabilityBoundingSet = "";
+      AmbientCapabilities = "";
       ProtectHome = true;
       ProtectSystem = "strict";
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
       PrivateTmp = true;
+      PrivateDevices = true;
+      RestrictSUIDSGID = true;
+      LockPersonality = true;
+      RestrictAddressFamilies = ["AF_UNIX" "AF_INET" "AF_INET6"];
+      SystemCallArchitectures = "native";
     };
   };
 }
