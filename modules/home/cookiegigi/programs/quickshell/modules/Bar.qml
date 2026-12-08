@@ -179,6 +179,18 @@ Scope {
             alignment: "left"
         }
 
+        Component {
+            id: monitorPopupComponent
+            MonitorPopup {}
+        }
+        PopupLoader {
+            id: monitorPopup
+            popupComponent: monitorPopupComponent
+            screen: modelData
+            anchorWidget: monitorWidget
+            alignment: "right"
+        }
+
         FlexboxLayout {
             id: barRow
             direction: FlexboxLayout.Row
@@ -273,6 +285,11 @@ Scope {
                     Layout.fillHeight: true
                     screen: modelData
                 }
+                MonitorWidget {
+                    id: monitorWidget
+                    screen: modelData
+                    Layout.fillHeight: true
+                }
                 PowerWidget {
                     id: powerWidget
                     screen: modelData
@@ -295,5 +312,6 @@ Scope {
         PopupRegistry.register(modelData, "battery", batteryPopup);
         PopupRegistry.register(modelData, "notifications", notificationCenter);
         PopupRegistry.register(modelData, "tray", trayPopup);
+        PopupRegistry.register(modelData, "monitor", monitorPopup);
     }
 }

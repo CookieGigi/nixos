@@ -5,9 +5,11 @@ The backup jobs are systemd **user** units (`restic-backup`,
 logged-in session — which means mako is alive whenever a backup can fail.
 Desktop notifications are therefore the right alert channel: delivery
 needs no always-on watcher (the server is only powered on for backups),
-and the repeating freshness nag self-heals a missed toast. The future
-quickshell indicator only *reads* the state described here; no monitoring
-logic lives in the widget.
+and the repeating freshness nag self-heals a missed toast. The quickshell
+indicator (the backup section of the monitor dashboard popup —
+`programs/quickshell/popups/MonitorPopup.qml` via the read-only
+`services/BackupStatus.qml`) only *reads* the state described here; no
+monitoring logic lives in the widget.
 
 ## State store
 

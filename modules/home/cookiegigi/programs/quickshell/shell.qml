@@ -123,4 +123,12 @@ ShellRoot {
             PopupRegistry.toggle(screen, "tray");
         }
     }
+
+    IpcHandler {
+        target: "monitor"
+        function toggle(): void {
+            const screen = Quickshell.screens.find(s => s.primary) ?? Quickshell.screens[0];
+            PopupRegistry.toggleMonitor(screen);
+        }
+    }
 }

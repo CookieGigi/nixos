@@ -115,4 +115,7 @@ Singleton {
     function toggleBluetooth(screen) {
         toggle(screen, "bluetooth");
     }
+    function toggleMonitor(screen) {
+        toggle(screen, "monitor");
+    }
 }

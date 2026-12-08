@@ -115,6 +115,7 @@ binds {
     Mod+Shift+A hotkey-overlay-title="Volume Popup" { spawn "qs" "-c" "bar" "ipc" "call" "volume" "toggle"; }
     Mod+Shift+B hotkey-overlay-title="Battery Popup" { spawn "qs" "-c" "bar" "ipc" "call" "battery" "toggle"; }
     Mod+Shift+Y hotkey-overlay-title="Prayer Times" { spawn "qs" "-c" "bar" "ipc" "call" "prayer" "toggle"; }
+    Mod+Shift+S hotkey-overlay-title="Monitor Dashboard" { spawn "qs" "-c" "bar" "ipc" "call" "monitor" "toggle"; }
     // Screen locker: quickshell
     Super+Alt+L { spawn "qs" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-n" "-c" "lockscreen"; }
 
