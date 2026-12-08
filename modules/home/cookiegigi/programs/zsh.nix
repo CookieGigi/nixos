@@ -103,8 +103,11 @@
         bindkey '^[[F' end-of-line
         bindkey '^[[3~' delete-char
 
-        # devenv
-        eval "$(devenv hook zsh)"
+        # devenv — only the desktop home installs it (devenv.nix), so
+        # guard: on the server this would error in every shell
+        if command -v devenv > /dev/null 2>&1; then
+          eval "$(devenv hook zsh)"
+        fi
       ''
 
       # ── Foot shell integration ───────────────────────────────────
