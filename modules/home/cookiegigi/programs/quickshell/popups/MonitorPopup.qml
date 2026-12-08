@@ -341,7 +341,7 @@ PopupBase {
                 }
 
                 StyledText {
-                    text: "Restic 3-2-1"
+                    text: "File sync"
                     styledBold: true
                 }
 
