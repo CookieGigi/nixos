@@ -14,7 +14,7 @@ RowLayout {
     property real ratio: -1
     property string value: ""
     property color fillColor: Theme.accentColor
-    property int valueWidth: 148
+    property int valueWidth: 210
 
     spacing: 8
     Layout.fillWidth: true

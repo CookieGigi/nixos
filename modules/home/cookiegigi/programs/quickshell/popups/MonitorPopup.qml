@@ -152,90 +152,88 @@ PopupBase {
             styledBold: true
         }
 
-        GridLayout {
-            columns: 2
-            columnSpacing: 24
-            rowSpacing: 6
-            Layout.fillWidth: true
+        // Full-width rows (like the storage section): a 2-column grid left
+        // only ~54px of bar per cell and reflowed the pairing whenever the
+        // swap row hid itself (this machine has no swap), scrambling
+        // which metrics shared a row. Single column keeps every bar the
+        // same width and a hidden row just disappears.
+        MetricRow {
+            icon: ""
+            label: "CPU"
+            ratio: SystemStatus.cpuPercent / 100
+            value: SystemStatus.cpuPercent >= 0 ? Math.round(SystemStatus.cpuPercent) + "%" : "…"
+            fillColor: root.usageColor(SystemStatus.cpuPercent / 100)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "CPU"
-                ratio: SystemStatus.cpuPercent / 100
-                value: SystemStatus.cpuPercent >= 0 ? Math.round(SystemStatus.cpuPercent) + "%" : "…"
-                fillColor: root.usageColor(SystemStatus.cpuPercent / 100)
-            }
+        MetricRow {
+            icon: ""
+            label: "RAM"
+            ratio: SystemStatus.ramPercent / 100
+            value: SystemStatus.ramPercent >= 0 ? root.fmtBytes(SystemStatus.ramUsedBytes) + " / " + root.fmtBytes(SystemStatus.ramTotalBytes) : "…"
+            fillColor: root.usageColor(SystemStatus.ramPercent / 100)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "RAM"
-                ratio: SystemStatus.ramPercent / 100
-                value: SystemStatus.ramPercent >= 0 ? root.fmtBytes(SystemStatus.ramUsedBytes) + " / " + root.fmtBytes(SystemStatus.ramTotalBytes) : "…"
-                fillColor: root.usageColor(SystemStatus.ramPercent / 100)
-            }
+        MetricRow {
+            visible: SystemStatus.swapTotalBytes > 0
+            icon: ""
+            label: "Swap"
+            ratio: SystemStatus.swapPercent / 100
+            value: root.fmtBytes(SystemStatus.swapUsedBytes) + " / " + root.fmtBytes(SystemStatus.swapTotalBytes)
+            fillColor: root.usageColor(SystemStatus.swapPercent / 100)
+        }
 
-            MetricRow {
-                visible: SystemStatus.swapTotalBytes > 0
-                icon: ""
-                label: "Swap"
-                ratio: SystemStatus.swapPercent / 100
-                value: root.fmtBytes(SystemStatus.swapUsedBytes) + " / " + root.fmtBytes(SystemStatus.swapTotalBytes)
-                fillColor: root.usageColor(SystemStatus.swapPercent / 100)
-            }
+        MetricRow {
+            icon: ""
+            label: "dGPU"
+            ratio: SystemStatus.dgpuAvailable ? SystemStatus.dgpuUtilPercent / 100 : -1
+            value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuUtilPercent) + "% · " + Math.round(SystemStatus.dgpuTempC) + "°C" : "—"
+            fillColor: root.usageColor(SystemStatus.dgpuUtilPercent / 100)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "dGPU"
-                ratio: SystemStatus.dgpuAvailable ? SystemStatus.dgpuUtilPercent / 100 : -1
-                value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuUtilPercent) + "% · " + Math.round(SystemStatus.dgpuTempC) + "°C" : "—"
-                fillColor: root.usageColor(SystemStatus.dgpuUtilPercent / 100)
-            }
+        MetricRow {
+            icon: ""
+            label: "VRAM"
+            ratio: SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1
+            value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuMemUsedMb) + " / " + Math.round(SystemStatus.dgpuMemTotalMb) + " MiB" : "—"
+            fillColor: root.usageColor(SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "VRAM"
-                ratio: SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1
-                value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuMemUsedMb) + " / " + Math.round(SystemStatus.dgpuMemTotalMb) + " MiB" : "—"
-                fillColor: root.usageColor(SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1)
-            }
+        MetricRow {
+            icon: ""
+            label: "iGPU"
+            ratio: SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1
+            value: SystemStatus.igpuFreqMhz >= 0 ? SystemStatus.igpuFreqMhz + " / " + SystemStatus.igpuBoostMhz + " MHz" : "—"
+            fillColor: root.usageColor(SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "iGPU"
-                ratio: SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1
-                value: SystemStatus.igpuFreqMhz >= 0 ? SystemStatus.igpuFreqMhz + " / " + SystemStatus.igpuBoostMhz + " MHz" : "—"
-                fillColor: root.usageColor(SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1)
-            }
+        MetricRow {
+            icon: ""
+            label: "CPU temp"
+            ratio: SystemStatus.cpuTempC >= 0 ? SystemStatus.cpuTempC / 100 : -1
+            value: SystemStatus.cpuTempC >= 0 ? Math.round(SystemStatus.cpuTempC) + "°C" : "—"
+            fillColor: root.tempColor(SystemStatus.cpuTempC)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "CPU temp"
-                ratio: SystemStatus.cpuTempC >= 0 ? SystemStatus.cpuTempC / 100 : -1
-                value: SystemStatus.cpuTempC >= 0 ? Math.round(SystemStatus.cpuTempC) + "°C" : "—"
-                fillColor: root.tempColor(SystemStatus.cpuTempC)
-            }
+        MetricRow {
+            icon: ""
+            label: "NVMe temp"
+            ratio: SystemStatus.nvmeTempC >= 0 ? SystemStatus.nvmeTempC / 100 : -1
+            value: SystemStatus.nvmeTempC >= 0 ? Math.round(SystemStatus.nvmeTempC) + "°C" : "—"
+            fillColor: root.tempColor(SystemStatus.nvmeTempC)
+        }
 
-            MetricRow {
-                icon: ""
-                label: "NVMe temp"
-                ratio: SystemStatus.nvmeTempC >= 0 ? SystemStatus.nvmeTempC / 100 : -1
-                value: SystemStatus.nvmeTempC >= 0 ? Math.round(SystemStatus.nvmeTempC) + "°C" : "—"
-                fillColor: root.tempColor(SystemStatus.nvmeTempC)
-            }
+        MetricRow {
+            icon: ""
+            label: "Fan CPU"
+            ratio: -1
+            value: SystemStatus.fan1Rpm >= 0 ? SystemStatus.fan1Rpm + " RPM" : "—"
+        }
 
-            MetricRow {
-                icon: ""
-                label: "Fan CPU"
-                ratio: -1
-                value: SystemStatus.fan1Rpm >= 0 ? SystemStatus.fan1Rpm + " RPM" : "—"
-            }
-
-            MetricRow {
-                icon: ""
-                label: "Fan GPU"
-                ratio: -1
-                value: SystemStatus.fan2Rpm >= 0 ? SystemStatus.fan2Rpm + " RPM" : "—"
-            }
+        MetricRow {
+            icon: ""
+            label: "Fan GPU"
+            ratio: -1
+            value: SystemStatus.fan2Rpm >= 0 ? SystemStatus.fan2Rpm + " RPM" : "—"
         }
 
         // ═══ Storage ═══
@@ -284,7 +282,6 @@ PopupBase {
         }
 
         MetricRow {
-            valueWidth: 210
             icon: ""
             label: "Disk (btrfs)"
             ratio: StorageStatus.diskBytes > 0 ? StorageStatus.diskUsed / StorageStatus.diskBytes : -1
@@ -293,7 +290,6 @@ PopupBase {
         }
 
         MetricRow {
-            valueWidth: 210
             icon: ""
             label: "Root tmpfs"
             ratio: StorageStatus.rootTmpfsBytes > 0 ? StorageStatus.rootTmpfsUsed / StorageStatus.rootTmpfsBytes : -1
@@ -302,7 +298,6 @@ PopupBase {
         }
 
         MetricRow {
-            valueWidth: 210
             icon: ""
             label: "Persist"
             ratio: StorageStatus.persistBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.persistBytes / StorageStatus.diskBytes : -1
@@ -311,7 +306,6 @@ PopupBase {
         }
 
         MetricRow {
-            valueWidth: 210
             icon: ""
             label: "Home"
             ratio: StorageStatus.homeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.homeBytes / StorageStatus.diskBytes : -1
@@ -320,7 +314,6 @@ PopupBase {
         }
 
         MetricRow {
-            valueWidth: 210
             icon: ""
             label: "Nix store"
             ratio: StorageStatus.storeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.storeBytes / StorageStatus.diskBytes : -1
