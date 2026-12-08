@@ -10,13 +10,18 @@ import Quickshell.Io
 // subvolume of one btrfs reports the same whole-fs numbers, so df rows
 // for /nix or the home tree would just duplicate the disk row).
 //
-// Per-tree usage (home, nix store, persist) is NOT in df: btrfs shares the
-// filesystem across subvolumes. Those numbers need a real walk, and the
-// /nix/store walk takes minutes, so each tree is measured by a background
-// idle-priority du, cached in memory with a measured-at timestamp, and
-// re-scanned only when stale (or on explicit refresh). The popup shows the
-// age next to every cached number — a minutes-old measurement is honest,
-// a fake live one would not be.
+// Per-tree usage (home, persist) is NOT in df: btrfs shares the filesystem
+// across subvolumes. Those numbers need a real walk, so each tree is
+// measured by a background idle-priority du, cached in memory with a
+// measured-at timestamp, and re-scanned only when stale (or on explicit
+// refresh). The popup shows the age next to every cached number — a
+// minutes-old measurement is honest, a fake live one would not be.
+//
+// The nix store size is read instantly from the nix sqlite db instead of
+// a du walk (which takes >10 min on this store): it is the LOGICAL sum of
+// all valid paths' narSizes, which nix itself reports (`nix path-info`),
+// and which overcounts true disk usage because hardlinks shared between
+// store paths count once per path. Labeled as such in the popup.
 Singleton {
     id: root
 
@@ -40,19 +45,18 @@ Singleton {
         // outlives the popup, and they are idle-priority anyway.
     }
 
-    // ── Live df rows ──────────────────────────────────────────
+    // ── Live rows (df + nix db, both cheap) ────────────────────
     property real rootTmpfsBytes: 0
     property real rootTmpfsUsed: 0
     property real diskBytes: 0
     property real diskUsed: 0
+    property real storeLogicalBytes: -1
+    property int storePathCount: -1
 
     // ── Cached du scans ───────────────────────────────────────
     property real homeBytes: -1
     property real homeMeasuredAt: 0
     property bool homeScanning: false
-    property real storeBytes: -1
-    property real storeMeasuredAt: 0
-    property bool storeScanning: false
     property real persistRestBytes: -1
     property real persistRestMeasuredAt: 0
     property bool persistRestScanning: false
@@ -62,11 +66,8 @@ Singleton {
     readonly property bool persistScanning: homeScanning || persistRestScanning
     readonly property real persistMeasuredAt: Math.max(homeMeasuredAt, persistRestMeasuredAt)
 
-    // Staleness thresholds: home/persist-rest scans are cheap (~20s / ~60s),
-    // the store walk takes minutes on this machine — 24h is plenty for a
-    // number that moves only when nixos-rebuild runs.
+    // Home/persist-rest scans are cheap (~20s / ~60s); an hour is plenty.
     readonly property real homeStaleMs: 3600000
-    readonly property real storeStaleMs: 86400000
     readonly property real persistRestStaleMs: 3600000
 
     // Updated on every df tick so age bindings re-evaluate while the
@@ -83,6 +84,32 @@ Singleton {
     function _pollDf(): void {
         if (!dfQuery.running)
             dfQuery.running = true;
+        if (!storeQuery.running)
+            storeQuery.running = true;
+    }
+
+    Process {
+        id: storeQuery
+        // Logical size of the store straight from the nix db (read-only):
+        // instant, unlike a du walk. Needs python3 in the session PATH
+        // (home.packages in default.nix).
+        command: ["python3", "-c", "import sqlite3
+db = sqlite3.connect('file:/nix/var/nix/db/db.sqlite?mode=ro', uri=True)
+row = db.execute('select count(*), coalesce(sum(narSize), 0) from ValidPaths').fetchone()
+print(row[0], row[1])"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = text.trim().split(/\s+/);
+                if (p.length >= 2) {
+                    const count = Number(p[0]);
+                    const bytes = Number(p[1]);
+                    if (isFinite(count) && isFinite(bytes)) {
+                        root.storePathCount = count;
+                        root.storeLogicalBytes = bytes;
+                    }
+                }
+            }
+        }
     }
 
     Process {
@@ -117,10 +144,9 @@ done`]
 
     // ── Background du scans (sequential: no IO storm) ──────────
     readonly property var scanCommands: ({
-        "home": ["bash", "-c", "nice -n 19 ionice -c 3 du -sx -B1 /persist/home/cookiegigi 2>/dev/null"],
-        "store": ["bash", "-c", "nice -n 19 ionice -c 3 du -sx -B1 /nix/store 2>/dev/null"],
-        "persistRest": ["bash", "-c", "nice -n 19 ionice -c 3 du -sx -B1 --exclude=home/cookiegigi /persist 2>/dev/null"]
-    })
+            "home": ["bash", "-c", "nice -n 19 ionice -c 3 du -sx -B1 /persist/home/cookiegigi 2>/dev/null"],
+            "persistRest": ["bash", "-c", "nice -n 19 ionice -c 3 du -sx -B1 --exclude=home/cookiegigi /persist 2>/dev/null"]
+        })
 
     property var _queue: []
     property string _scanning: ""
@@ -129,7 +155,6 @@ done`]
     function refreshScans(force: bool): void {
         _enqueue("persistRest", force);
         _enqueue("home", force);
-        _enqueue("store", force);
         _runNextScan();
     }
 
@@ -146,21 +171,14 @@ done`]
     }
 
     function _isStale(id: string): bool {
-        const measuredAt = _measuredAt(id);
+        const measuredAt = id === "home" ? homeMeasuredAt : persistRestMeasuredAt;
         if (measuredAt === 0)
             return true;
-        const staleMs = id === "store" ? storeStaleMs : id === "home" ? homeStaleMs : persistRestStaleMs;
-        return Date.now() - measuredAt > staleMs;
-    }
-
-    function _measuredAt(id: string): real {
-        return id === "store" ? storeMeasuredAt : id === "home" ? homeMeasuredAt : persistRestMeasuredAt;
+        return Date.now() - measuredAt > (id === "home" ? homeStaleMs : persistRestStaleMs);
     }
 
     function _setScanning(id: string, on: bool): void {
-        if (id === "store")
-            storeScanning = on;
-        else if (id === "home")
+        if (id === "home")
             homeScanning = on;
         else if (id === "persistRest")
             persistRestScanning = on;
@@ -189,10 +207,7 @@ done`]
             _setScanning(id, false);
             const bytes = Number(text.trim().split(/\s+/)[0]);
             if (isFinite(bytes) && bytes >= 0) {
-                if (id === "store") {
-                    storeBytes = bytes;
-                    storeMeasuredAt = Date.now();
-                } else if (id === "home") {
+                if (id === "home") {
                     homeBytes = bytes;
                     homeMeasuredAt = Date.now();
                 } else {

@@ -276,7 +276,7 @@ PopupBase {
         StyledText {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
-            text: "disk / tmpfs rows are live; home / nix store / persist are background scans (bars show share of the disk)"
+            text: "disk / tmpfs / nix store rows are live; home / persist are background scans (bars show share of the disk). nix store size is logical (from the nix db) — hardlinked files count once per path"
             styledColor: Theme.overlay0
             styledSize: 12
         }
@@ -316,9 +316,8 @@ PopupBase {
         MetricRow {
             icon: ""
             label: "Nix store"
-            ratio: StorageStatus.storeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.storeBytes / StorageStatus.diskBytes : -1
-            value: StorageStatus.storeBytes >= 0 ? root.fmtBytes(StorageStatus.storeBytes) + root.scanSuffix(StorageStatus.storeScanning, StorageStatus.storeMeasuredAt) : (StorageStatus.storeScanning ? "measuring… (slow walk)" : "not measured yet")
-            fillColor: root.usageColor(StorageStatus.storeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.storeBytes / StorageStatus.diskBytes : -1)
+            ratio: -1
+            value: StorageStatus.storeLogicalBytes >= 0 ? root.fmtBytes(StorageStatus.storeLogicalBytes) + " · " + Math.round(StorageStatus.storePathCount / 1000) + "k paths" : "—"
         }
 
         // ═══ Backup ═══

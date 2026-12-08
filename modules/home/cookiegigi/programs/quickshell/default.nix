@@ -22,6 +22,10 @@ in {
   home.packages = with pkgs; [
     quickshell
     brightnessctl
+    # monitor dashboard: reads the nix store db (size + path count) from
+    # services/StorageStatus.qml — python3 is not on the session PATH
+    # otherwise (sqlite3 module is stdlib).
+    python3
     (import ./prayer-times-json.nix {inherit pkgs lib;})
   ];
 
