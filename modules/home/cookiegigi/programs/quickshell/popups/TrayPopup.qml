@@ -39,22 +39,26 @@ PopupBase {
     function pushMenu(item) {
         if (!item || !item.hasMenu)
             return;
-        root.menuStack = root.menuStack.concat([{
-            handle: item.menu,
-            title: item.title,
-            icon: item.icon,
-            source: item
-        }]);
+        root.menuStack = root.menuStack.concat([
+            {
+                handle: item.menu,
+                title: item.title,
+                icon: item.icon,
+                source: item
+            }
+        ]);
         entryList.resetCurrent();
     }
 
     function pushEntry(entry) {
-        root.menuStack = root.menuStack.concat([{
-            handle: entry,
-            title: entry.text,
-            icon: entry.icon,
-            source: null
-        }]);
+        root.menuStack = root.menuStack.concat([
+            {
+                handle: entry,
+                title: entry.text,
+                icon: entry.icon,
+                source: null
+            }
+        ]);
         entryList.resetCurrent();
     }
 

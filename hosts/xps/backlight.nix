@@ -1,7 +1,4 @@
-{
-  pkgs,
-  ...
-}: {
+{pkgs, ...}: {
   # Cold boots reset the panel to the firmware default — 100%, eye-searing.
   # Normally systemd-backlight@ would restore the last brightness from
   # /var/lib/systemd/backlight, but / is a tmpfs and that directory is not

@@ -597,33 +597,35 @@ in {
       };
     };
 
-    timers.mail-backup = {
-      Unit.Description = "Weekly mail + Thunderbird profile backup";
-      Timer = {
-        OnCalendar = "Sun 03:00";
-        Persistent = true;
+    timers = {
+      mail-backup = {
+        Unit.Description = "Weekly mail + Thunderbird profile backup";
+        Timer = {
+          OnCalendar = "Sun 03:00";
+          Persistent = true;
+        };
+        Install.WantedBy = ["timers.target"];
       };
-      Install.WantedBy = ["timers.target"];
-    };
 
-    timers.restic-backup = {
-      Unit.Description = "Weekly restic backup (server /backup + Filen copy)";
-      Timer = {
-        OnCalendar = "Sun 04:15";
-        Persistent = true;
+      restic-backup = {
+        Unit.Description = "Weekly restic backup (server /backup + Filen copy)";
+        Timer = {
+          OnCalendar = "Sun 04:15";
+          Persistent = true;
+        };
+        Install.WantedBy = ["timers.target"];
       };
-      Install.WantedBy = ["timers.target"];
-    };
 
-    # Noon: the laptop is most likely awake and attended. Persistent
-    # covers sleep-through days — the check runs on the next wake.
-    timers.backup-freshness-check = {
-      Unit.Description = "Daily backup freshness check";
-      Timer = {
-        OnCalendar = "12:00";
-        Persistent = true;
+      # Noon: the laptop is most likely awake and attended. Persistent
+      # covers sleep-through days — the check runs on the next wake.
+      backup-freshness-check = {
+        Unit.Description = "Daily backup freshness check";
+        Timer = {
+          OnCalendar = "12:00";
+          Persistent = true;
+        };
+        Install.WantedBy = ["timers.target"];
       };
-      Install.WantedBy = ["timers.target"];
     };
   };
 }
