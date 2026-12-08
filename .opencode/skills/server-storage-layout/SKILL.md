@@ -44,8 +44,6 @@ Owned by service users. Each app gets its own subtree:
 │   ├── library/         # immich:immich (thumbnails, encoded video, faces)
 │   ├── model-cache/     # immich:immich (ML model cache)
 │   └── postgres/        # immich-db:immich-db (database files, 0700)
-├── proton-drive/
-│   └── sync-state/      # root:root (sync metadata)
 └── backups/
     └── snapshot-timestamps/  # root:root
 ```

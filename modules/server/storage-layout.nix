@@ -55,8 +55,6 @@ _: {
     # -------------------------------------------------------------------------
     # NVMe /persist — app data, owned by service users
     # -------------------------------------------------------------------------
-    # Proton Drive sync state
-    "d /persist/proton-drive/sync-state 0755 root root -"
 
     # Backup tooling state
     "d /persist/backups/snapshot-timestamps 0755 root root -"
