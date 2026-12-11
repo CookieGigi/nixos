@@ -23,6 +23,7 @@ PopupBase {
         Notifications.openCenters++;
         Notifications.refresh();
         MailStatus.check();
+        JournalStatus.check();
     }
     onClosing: {
         if (countedOpen)
@@ -119,6 +120,52 @@ PopupBase {
                     root.closePopup();
                 }
                 Accessible.name: MailStatus.running ? "Open Thunderbird" : "Start Thunderbird"
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.text: Accessible.name
+            }
+        }
+
+        // System errors this boot (see services/JournalStatus.qml): the
+        // push side is the journal-error-watch unit toasting each new
+        // error through mako into this very center; this row is the
+        // on-demand summary — journalctl -p err minus the module's
+        // noise filter, so recurring triaged boot chatter is not
+        // re-counted here.
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            StyledText {
+                text: JournalStatus.count > 0 ? "\uf071" : "\uf00c"
+                styledSize: 11
+                color: JournalStatus.count > 0 ? Theme.peach : Theme.teal
+            }
+            StyledText {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                styledSize: 11
+                styledBold: JournalStatus.count > 0
+                wrapMode: Text.Wrap
+                color: JournalStatus.count > 0 ? Theme.text : Theme.subtext0
+                text: {
+                    if (JournalStatus.busy || JournalStatus.count < 0)
+                        return "Checking journal...";
+                    if (JournalStatus.error !== "")
+                        return "Journal unavailable: " + JournalStatus.error;
+                    if (JournalStatus.count === 0)
+                        return "No system errors this boot";
+                    const last = JournalStatus.lastUnit !== "" ? " — last: " + JournalStatus.lastUnit + ": " + JournalStatus.lastMessage : "";
+                    return JournalStatus.count + " system error" + (JournalStatus.count === 1 ? "" : "s") + " this boot" + last;
+                }
+            }
+            Chip {
+                text: "View"
+                visible: JournalStatus.count > 0
+                onClicked: {
+                    JournalStatus.openLog();
+                    root.closePopup();
+                }
+                Accessible.name: "Open the filtered error log in a terminal"
                 Controls.ToolTip.visible: hovered
                 Controls.ToolTip.text: Accessible.name
             }

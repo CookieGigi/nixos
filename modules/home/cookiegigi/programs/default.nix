@@ -30,5 +30,6 @@
     ./thunderbird.nix
     ./bitwarden.nix
     ./backup.nix
+    ./journal-watch.nix
   ];
 }
