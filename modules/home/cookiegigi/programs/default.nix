@@ -10,7 +10,8 @@
     ./lazygit.nix
     ./nix-direnv.nix
     ./tidal.nix
-    ./yazi.nix
+    ./yazi
+    ./yazi/openers.nix
     ./foot.nix
     ./chromium.nix
     ./devtools.nix

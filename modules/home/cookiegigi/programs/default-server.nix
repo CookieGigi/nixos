@@ -5,7 +5,7 @@
     ./zsh.nix
     ./lazygit.nix
     ./nix-direnv.nix
-    ./yazi.nix
+    ./yazi
     ./devtools.nix
     ./proton.nix
     ./unzip.nix
