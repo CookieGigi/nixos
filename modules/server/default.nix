@@ -11,6 +11,7 @@
     ./storage-layout.nix
     ./restic-server.nix
     ./container.nix
+    ./podman.nix
     ./containers/immich
     ./containers/llama
     ./containers/speaches
