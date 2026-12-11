@@ -25,8 +25,18 @@
       exec ${qs} -n -c lockscreen
     fi
   '';
+
+  # Session niri config with the wallpaper placeholder substituted for a
+  # store path (greetd.nix pattern). The repo template keeps the plain
+  # "@wallpaper@" string so the niri-validate pre-commit hook
+  # (`niri validate --config` on every changed .kdl) still passes on it.
+  sessionConfig = pkgs.runCommand "niri-session-config.kdl" {} ''
+    cp ${./config.kdl} $out
+    substituteInPlace $out \
+      --replace-fail '"@wallpaper@"' '"${../../wallpapers/voyager-4.jpg}"'
+  '';
 in {
-  xdg.configFile."niri/config.kdl".source = ./config.kdl;
+  xdg.configFile."niri/config.kdl".source = sessionConfig;
 
   services = {
     mako.enable = true;

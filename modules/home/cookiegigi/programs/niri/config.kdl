@@ -87,7 +87,10 @@ spawn-at-startup "qs" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-c
 // Wallpaper + spinner while the session loads; the bar dismisses it over
 // IPC when it is up (see quickshell/shell.qml).
 spawn-at-startup "qs" "-c" "splash"
-spawn-at-startup "swaybg" "-i" "/home/cookiegigi/nixos/modules/home/cookiegigi/wallpapers/voyager-4.jpg" "-m" "fill"
+// Session wallpaper. @wallpaper@ is a store path substituted at build
+// time by niri/default.nix (greetd.nix pattern), so the deployed config
+// never points into the mutable repo checkout.
+spawn-at-startup "swaybg" "-i" "@wallpaper@" "-m" "fill"
 // Mail engine (see the thunderbird window-rule above): runs from login so
 // new-mail notifications reach mako without Thunderbird ever on screen.
 spawn-at-startup "thunderbird"
