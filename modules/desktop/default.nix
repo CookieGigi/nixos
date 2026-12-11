@@ -2,6 +2,7 @@
   imports = [
     ../common
     ./core-desktop.nix
+    ./cli-tools.nix
     ./audio.nix
     ./bluetooth.nix
     ./clipboard/wclip.nix
