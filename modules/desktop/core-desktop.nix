@@ -8,10 +8,6 @@
       enable = true;
       dns = "systemd-resolved";
     };
-    nameservers = ["192.168.1.49" "1.1.1.1" "9.9.9.9"];
-    dhcpcd.extraConfig = ''
-      nohook resolv.conf
-    '';
     hosts = {
       "192.168.1.49" = ["zot.cookiegigi.com"];
     };
