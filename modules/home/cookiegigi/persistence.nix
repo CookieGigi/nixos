@@ -26,8 +26,6 @@ _: {
       ".cache/opencode"
       # uv Python toolchains and state
       ".local/share/uv"
-      # GitHub Copilot CLI state
-      ".copilot"
       # Stardew Valley (saves, SMAPI logs/config)
       ".config/StardewValley"
       # Filen CLI credentials + session (backup uploads)
