@@ -184,7 +184,7 @@
       projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
         nixpkgs.source = nixpkgs.outPath;
         imports = [
-          ./modules/home/cookiegigi/programs/nixvim/base.nix
+          ./modules/home/cookiegigi/programs/nixvim/default.nix
         ];
         plugins = {
           lsp.servers.qmlls = {

@@ -50,6 +50,7 @@
 
   home-manager.users.cookiegigi = {
     imports = [
+      inputs.nixvim.homeModules.nixvim
       ./theme.nix
       ./packages.nix
       ./persistence.nix

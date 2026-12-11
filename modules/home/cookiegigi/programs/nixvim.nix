@@ -1,4 +1,4 @@
-{pkgs, ...}: {
+_: {
   programs.nixvim = {
     enable = true;
     defaultEditor = true;
@@ -7,12 +7,12 @@
 
     nixpkgs.useGlobalPackages = true;
 
-    extraPackages = with pkgs; [
-      tree-sitter
-    ];
-
     imports = [
-      ./nixvim/base.nix
+      # The unified config tree (editor + plugins + all languages). Any
+      # per-project extension belongs in a project devShell via makeNixvim,
+      # importing ./nixvim/default.nix -- see the nixvim-project-overrides
+      # skill.
+      ./nixvim/default.nix
     ];
   };
 }

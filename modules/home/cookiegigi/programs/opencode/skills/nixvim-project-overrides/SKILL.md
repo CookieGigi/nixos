@@ -7,7 +7,7 @@ description: This skill should be used when configuring project-specific Neovim 
 
 ## Overview
 
-This skill enables per-project Neovim customization using the nixvim flake input. Instead of installing all LSP servers and plugins globally in Home Manager, this pattern allows projects to declare their own Neovim with only the tools they need. The global Neovim remains lightweight, while project-specific builds extend the shared base config with additional LSP servers, plugins, or settings.
+This skill enables per-project Neovim customization using the nixvim flake input. The global Neovim (Home Manager) is the full unified config — editor, plugins, and the nix/python/typescript language set — declared once in this repo. When a project needs something the unified config does not have, it declares its own Neovim via `makeNixvim`, importing the shared tree and layering project-specific LSP servers, plugins, or settings on top.
 
 ## When to Use This Skill
 
@@ -19,34 +19,30 @@ This skill enables per-project Neovim customization using the nixvim flake input
 ## Prerequisites
 
 - The NixOS flake must have `nixvim` as an input (already configured in `flake.nix`)
-- The global nixvim config should be extracted to a reusable `base.nix` file
+- The unified config tree exists at `modules/home/cookiegigi/programs/nixvim/` (root `default.nix` imports everything)
 - Basic understanding of Nix flakes and `nix develop` / `nix-shell`
 
 ## Core Workflow
 
-### Step 1: Extract Shared Base Config
+### Step 1: Know the Shared Config Tree
 
-Move the common nixvim configuration from the Home Manager module into a reusable `base.nix` file. This file contains everything except Home Manager-specific settings and project-specific overrides.
-
-**What to include in `base.nix`:**
-- Colorschemes (`colorschemes.catppuccin`)
-- Editor settings (`opts`, `globals`, `keymaps`, `diagnostic.settings`)
-- Shared plugins (`treesitter`, `blink-cmp`, `snacks`, `yazi`, `hardtime`, `nix`)
-- Shared LSP servers that are useful everywhere (`nil_ls` for Nix files)
-- Shared LSP keymaps and format settings
-
-**What to exclude from `base.nix`:**
-- Home Manager-specific settings (`enable`, `defaultEditor`, `vimAlias`, `viAlias`)
-- Project-specific LSP servers (`qmlls`, `pyright`, `rust-analyzer`, etc.)
-- Project-specific plugins
-
-**Example base config structure:**
+The shared config already exists — no extraction needed. It lives under `modules/home/cookiegigi/programs/nixvim/`:
 
 ```
-modules/home/cookiegigi/programs/nixvim.nix      # Home Manager wrapper
+modules/home/cookiegigi/programs/nixvim.nix        # Home Manager wrapper
 modules/home/cookiegigi/programs/nixvim/
-  └── base.nix                                   # Shared config
+├── default.nix                                    # imports everything, extraPackages
+├── opts.nix  colorscheme.nix  performance.nix    # editor core
+├── lsp.nix  diagnostic.nix  keymap.nix            # LSP, diagnostics, general keymaps
+├── plugins/                                       # one file per plugin (+ default.nix import list)
+└── languages/                                     # nix, python, typescript — all always enabled
 ```
+
+**What lives in the tree:** colorscheme, opts, diagnostics, keymaps, shared plugins (completion, pickers, formatting, linting, tests), and the three languages' LSP servers/formatters/linters/test adapters.
+
+**What stays out of the tree:** Home Manager-specific settings (`enable`, `defaultEditor`, `vimAlias`, `viAlias`) live in the `nixvim.nix` wrapper. That separation is what lets `makeNixvim` import the tree's `default.nix` directly — HM options would be rejected there.
+
+**Extending the global config:** a new language is one file in `languages/` plus one import line in `languages/default.nix`; a new plugin is one file in `plugins/` plus one import in `plugins/default.nix`. Project-only servers (e.g. `qmlls`) do not belong in the tree — that is what the override pattern below is for.
 
 **Home Manager wrapper (`nixvim.nix`):**
 ```nix
@@ -58,7 +54,7 @@ _: {
     viAlias = true;
 
     imports = [
-      ./nixvim/base.nix
+      ./nixvim/default.nix
     ];
   };
 }
@@ -91,7 +87,7 @@ In the project's `flake.nix` (or the NixOS repo's root `flake.nix` for the NixOS
       # Project-specific Neovim with qmlls for QML development
       projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
         imports = [
-          ./modules/home/cookiegigi/programs/nixvim/base.nix
+          ./modules/home/cookiegigi/programs/nixvim/default.nix
         ];
         plugins.lsp.servers.qmlls = {
           enable = true;
@@ -115,7 +111,7 @@ When inside a `nix develop` shell:
 
 1. The `PATH` variable prioritizes the devShell's packages over global system packages
 2. Running `nvim` uses the `projectNvim` build, which includes all base settings + project-specific overrides
-3. Outside the shell, running `nvim` uses the global Home Manager build (lighter, without project-specific servers)
+3. Outside the shell, running `nvim` uses the global Home Manager build (the unified config, without the project-specific additions)
 
 **Verify the correct nvim is active:**
 ```bash
@@ -133,7 +129,7 @@ which nvim
 
 ```nix
 projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
-  imports = [ ./modules/home/cookiegigi/programs/nixvim/base.nix ];
+  imports = [ ./modules/home/cookiegigi/programs/nixvim/default.nix ];
   plugins.lsp.servers = {
     qmlls = {
       enable = true;
@@ -148,7 +144,7 @@ projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
 
 ```nix
 projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
-  imports = [ ./modules/home/cookiegigi/programs/nixvim/base.nix ];
+  imports = [ ./modules/home/cookiegigi/programs/nixvim/default.nix ];
   plugins = {
     # Project-specific plugins
     lsp.servers.qmlls = {
@@ -169,7 +165,7 @@ Use `plugins.conform-nvim` for formatting and `plugins.lint` for linting in proj
 
 ```nix
 projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
-  imports = [ ./modules/home/cookiegigi/programs/nixvim/base.nix ];
+  imports = [ ./modules/home/cookiegigi/programs/nixvim/default.nix ];
   plugins = {
     lsp.servers.qmlls = {
       enable = true;
@@ -184,7 +180,7 @@ projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
 
 ```nix
 projectNvim = nixvim.legacyPackages.x86_64-linux.makeNixvim {
-  imports = [ ./modules/home/cookiegigi/programs/nixvim/base.nix ];
+  imports = [ ./modules/home/cookiegigi/programs/nixvim/default.nix ];
   plugins.lint.lintersByFt.terraform = ["tflint"];
 };
 ```
@@ -229,7 +225,7 @@ For a project outside the NixOS repo (e.g., `~/Projects/my-project/flake.nix`):
 ## Troubleshooting
 
 **Error: "Path does not exist in Git repository"**
-- Run `git add <path-to-base.nix>` to stage the file
+- Run `git add <path-to-the-nixvim-file>` to stage the file
 - Flakes only see files tracked by git
 
 **Error: "Path is not tracked by Git"**
