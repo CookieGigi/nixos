@@ -60,6 +60,16 @@ authentication (credentials then persist in `~/.config/filen-cli`):
 filen          # interactive: email + password (2FA if enabled), save them
 ```
 
+Headless machines (the server — no desktop keyring): the CLI first tries
+to store its credentials crypto key in the platform Secret Service and
+fails (`Couldn't access platform secure storage … libsecret`). This is
+expected — answer **yes** to the follow-up prompt *"Use less secure
+unencrypted local credential storage instead?"* and the CLI writes an
+auth config into `~/.config/filen-cli/` instead (`filen help libsecret`).
+That file is plaintext at rest (LUKS + 0700 home are the only guards) and
+is what the daemon auto-authenticates from; `filen logout` removes it.
+Desktop machines (xps) keep credentials keyring-encrypted.
+
 - **xps**: populated 2026-12-04 (see the retirement section below).
 - **server**: added 2026-12-12 — full mirror like the laptop, same ignore
   list. The Filen account password is not in sops, so the login is
