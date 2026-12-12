@@ -12,4 +12,9 @@ _: {
   };
 
   services.resolved.enable = false;
+
+  # Run the user manager from boot, not from the first SSH login: the
+  # filen-sync daemon (home: programs/filen-sync.nix) must keep ~/Sync
+  # mirroring while nobody is logged in.
+  users.users.cookiegigi.linger = true;
 }

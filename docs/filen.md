@@ -31,6 +31,7 @@ The drive is organized as a Johnny Decimal tree:
 | Sync pairs registry | `modules/home/cookiegigi/programs/filen-sync.nix` → `~/.config/filen-cli/syncPairs.json` | store symlink; the CLI only reads it (verified vs filen-cli 0.0.36) — edit the Nix, rebuild |
 | Daemon | `systemd.user.services.filen-sync` (both homes) | `filen --quiet sync --continuous`, restarts on failure, nice 10 / best-effort IO (first population is ~95G) |
 | Daemon state | `~/.config/filen-cli/` (persisted) | session, sync DB, ignorer cache — survives reboots |
+| Server auth | `secrets/filen.yaml` → `/run/secrets/filen-auth-config` (tmpfs) | sops-deployed auth config, symlinked into the data dir by the service — headless replacement for the keyring, no plaintext at rest (see bring-up) |
 | Local mirror | `~/Sync` (persisted) | two-way: edits, adds and deletions propagate in both directions |
 | Ignore rules | `ignore = ["90_BACKUPS/"]` in the pair | daemon writes them to `~/Sync/.filenignore` on every start — never edit that file |
 
@@ -53,27 +54,49 @@ Exclusions in effect:
 ## Machine bring-up
 
 The daemon starts with `default.target` and retries every 10 s until it
-can log in, so the only manual step on a new machine is the one-time
-authentication (credentials then persist in `~/.config/filen-cli`):
+can log in. Two auth models, by machine type:
+
+**Desktop (xps)** — one-time interactive login; the CLI stores its
+credentials crypto key in the Secret Service (GNOME keyring) and the
+saved credentials in the data dir:
 
 ```bash
 filen          # interactive: email + password (2FA if enabled), save them
 ```
 
-Headless machines (the server — no desktop keyring): the CLI first tries
-to store its credentials crypto key in the platform Secret Service and
-fails (`Couldn't access platform secure storage … libsecret`). This is
-expected — answer **yes** to the follow-up prompt *"Use less secure
-unencrypted local credential storage instead?"* and the CLI writes an
-auth config into `~/.config/filen-cli/` instead (`filen help libsecret`).
-That file is plaintext at rest (LUKS + 0700 home are the only guards) and
-is what the daemon auto-authenticates from; `filen logout` removes it.
-Desktop machines (xps) keep credentials keyring-encrypted.
+**Headless (server)** — no Secret Service runs, so the CLI's keyring
+path fails (`Couldn't access platform secure storage … libsecret`).
+Instead the machine authenticates from a **sops-deployed auth config**
+and no interactive login is ever needed:
+
+1. On an authenticated machine (xps): `filen export-auth-config` →
+   "here" → `.filen-cli-auth-config` (base64 of the full credential set
+   — never leave this file lying around).
+2. Encrypt it into `secrets/filen.yaml`
+   (`filen-auth-config: |` + the base64; both age recipients), declared
+   in `modules/server/sops.nix` (owner `cookiegigi`, 0400 → tmpfs
+   `/run/secrets/filen-auth-config` at boot).
+3. `filen-sync.service`'s ExecStartPre symlinks the data-dir slot at
+   the tmpfs copy before every start; the CLI's auth chain reads the
+   auth config *before* the keyring branch (verified vs filen-cli
+   0.0.36), so no plaintext ever lands on disk — at rest it is only
+   the age ciphertext in this repo.
+
+At-rest difference, deliberately: xps's credentials are keyring-
+encrypted on /persist; the server's are not on disk at all (the age
+key under `/persist/var/lib/sops-nix/` is the trust root, same as the
+restic repo password). The server user lingers
+(`modules/server/core-server.nix`), so the user manager — and with it
+the daemon — runs from boot, not from the first SSH login.
+
+To rotate: re-run `filen export-auth-config`, re-encrypt the value,
+rebuild. The CLI's own "unencrypted local credential storage" prompt
+(`filen help libsecret`) remains the escape hatch if sops is
+unavailable — it writes the same file into the data dir, plaintext.
 
 - **xps**: populated 2026-12-04 (see the retirement section below).
-- **server**: added 2026-12-12 — full mirror like the laptop, same ignore
-  list. The Filen account password is not in sops, so the login is
-  interactive by design (same as xps's first run, `docs/backup-secrets.md`).
+- **server**: added 2026-12-12 — full mirror like the laptop, same
+  ignore list; sops auth config as above (no interactive login).
 
 ## Operations
 

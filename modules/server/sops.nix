@@ -19,6 +19,17 @@ _: {
         owner = "restic";
         mode = "0400";
       };
+
+      # Filen CLI auth config (home: programs/filen-sync.nix → docs/
+      # filen.md). The server is headless — no Secret Service for the
+      # CLI's credentials crypto key — so the daemon authenticates from
+      # this tmpfs copy via the data-dir symlink filen-sync.service
+      # maintains. At rest it is only ever the age ciphertext here.
+      "filen-auth-config" = {
+        sopsFile = ../../secrets/filen.yaml;
+        owner = "cookiegigi";
+        mode = "0400";
+      };
     };
   };
 }

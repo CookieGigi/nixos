@@ -1,8 +1,18 @@
 {
   config,
+  lib,
+  osConfig,
   pkgs,
   ...
-}: {
+}: let
+  # Headless host: no Secret Service runs to hold the CLI's credentials
+  # crypto key, so the daemon authenticates from the sops-deployed auth
+  # config instead (modules/server/sops.nix → /run/secrets, tmpfs;
+  # symlinked into the data dir by ExecStartPre below). Verified against
+  # filen-cli 0.0.36: the auth-config branch of the auth chain runs
+  # before the keyring one, and follows symlinks.
+  isHeadless = (osConfig.networking.hostName or "") == "server";
+in {
   # Filen two-way sync of the cloud drive into ~/Sync (runbook:
   # docs/filen.md). Imported by BOTH homes (xps + server) so each
   # machine keeps its own local mirror of the same drive — the same
@@ -39,6 +49,16 @@
       Documentation = "https://docs.filen.io/docs/cli/syncing";
     };
     Service = {
+      # Headless auth (see isHeadless above): point the CLI's auth-config
+      # slot at the sops tmpfs copy before every start — idempotent, and
+      # it recreates the link if the persistence bind is fresh. A
+      # dangling link (secret not deployed yet, early boot) fails
+      # existsSync and falls through the auth chain, so the unit just
+      # retries on its next restart.
+      ExecStartPre = lib.mkIf isHeadless [
+        "${pkgs.coreutils}/bin/mkdir -p %h/.config/filen-cli"
+        "${pkgs.coreutils}/bin/ln -sfn /run/secrets/filen-auth-config %h/.config/filen-cli/.filen-cli-auth-config"
+      ];
       # --quiet hides the per-cycle "Done syncing" chatter (errors still
       # reach the journal via stderr). The SDK retries transient network
       # failures itself; the restart covers what escapes it, e.g. boots
