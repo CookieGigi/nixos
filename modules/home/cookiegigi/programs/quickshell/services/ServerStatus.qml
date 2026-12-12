@@ -125,19 +125,7 @@ Singleton {
 
     // Must stay in the same order as the `systemctl is-active` line in
     // metricsQuery below — states are parsed positionally.
-    readonly property var serviceNames: [
-        "restic-rest-server",
-        "caddy",
-        "blocky",
-        "authelia",
-        "jellyfin",
-        "immich-server",
-        "paperless",
-        "home-assistant",
-        "grafana",
-        "prometheus",
-        "podman-llama"
-    ]
+    readonly property var serviceNames: ["restic-rest-server", "caddy", "blocky", "authelia", "jellyfin", "immich-server", "paperless", "home-assistant", "grafana", "prometheus", "podman-llama"]
 
     Process {
         id: metricsQuery
