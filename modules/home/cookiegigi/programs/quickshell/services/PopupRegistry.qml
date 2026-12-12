@@ -118,4 +118,7 @@ Singleton {
     function toggleMonitor(screen) {
         toggle(screen, "monitor");
     }
+    function toggleServer(screen) {
+        toggle(screen, "server");
+    }
 }

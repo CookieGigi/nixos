@@ -191,6 +191,18 @@ Scope {
             alignment: "right"
         }
 
+        Component {
+            id: serverPopupComponent
+            ServerPopup {}
+        }
+        PopupLoader {
+            id: serverPopup
+            popupComponent: serverPopupComponent
+            screen: modelData
+            anchorWidget: serverWidget
+            alignment: "right"
+        }
+
         FlexboxLayout {
             id: barRow
             direction: FlexboxLayout.Row
@@ -285,6 +297,11 @@ Scope {
                     Layout.fillHeight: true
                     screen: modelData
                 }
+                ServerWidget {
+                    id: serverWidget
+                    screen: modelData
+                    Layout.fillHeight: true
+                }
                 MonitorWidget {
                     id: monitorWidget
                     screen: modelData
@@ -313,5 +330,6 @@ Scope {
         PopupRegistry.register(modelData, "notifications", notificationCenter);
         PopupRegistry.register(modelData, "tray", trayPopup);
         PopupRegistry.register(modelData, "monitor", monitorPopup);
+        PopupRegistry.register(modelData, "server", serverPopup);
     }
 }
