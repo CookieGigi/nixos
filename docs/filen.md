@@ -5,6 +5,12 @@ into `~/Sync` via the official CLI's two-way sync — the same engine as the
 Filen desktop app. This is a *sync*, not a mount: files live on local disk,
 keep working offline, and count as the second copy for backup purposes.
 
+Both machines — **xps and server** — keep their own two-way mirror of the
+same drive. The wiring lives in `programs/filen-sync.nix`, imported by both
+homes (`programs/default.nix` + `programs/default-server.nix`); the daemon
+on each machine resolves conflicts the same way the desktop app does
+(last writer wins, losers land in trash).
+
 ## Remote layout
 
 The drive is organized as a Johnny Decimal tree:
@@ -22,8 +28,8 @@ The drive is organized as a Johnny Decimal tree:
 
 | Piece | Location | Notes |
 |-------|----------|-------|
-| Sync pairs registry | `modules/home/cookiegigi/programs/backup.nix` → `~/.config/filen-cli/syncPairs.json` | store symlink; the CLI only reads it (verified vs filen-cli 0.0.36) — edit the Nix, rebuild |
-| Daemon | `systemd.user.services.filen-sync` | `filen --quiet sync --continuous`, restarts on failure, nice 10 / best-effort IO (first population is ~95G) |
+| Sync pairs registry | `modules/home/cookiegigi/programs/filen-sync.nix` → `~/.config/filen-cli/syncPairs.json` | store symlink; the CLI only reads it (verified vs filen-cli 0.0.36) — edit the Nix, rebuild |
+| Daemon | `systemd.user.services.filen-sync` (both homes) | `filen --quiet sync --continuous`, restarts on failure, nice 10 / best-effort IO (first population is ~95G) |
 | Daemon state | `~/.config/filen-cli/` (persisted) | session, sync DB, ignorer cache — survives reboots |
 | Local mirror | `~/Sync` (persisted) | two-way: edits, adds and deletions propagate in both directions |
 | Ignore rules | `ignore = ["90_BACKUPS/"]` in the pair | daemon writes them to `~/Sync/.filenignore` on every start — never edit that file |
@@ -32,7 +38,7 @@ Exclusions in effect:
 
 - `90_BACKUPS/` — machine/server backup tier (server instances zip, LUKS
   header, config tar snapshots, credentials). Intentionally **not** mirrored
-  to the laptop; it is served by the backup tooling instead (see
+  to either client; it is served by the backup tooling instead (see
   `docs/backup-secrets.md`, restic/btrbk TODO).
 - All dotfiles (`excludeDotFiles`), so Filen's `/.filen` metadata and the
   daemon-written `.filenignore` stay local/cloud-internal and never
@@ -41,8 +47,23 @@ Exclusions in effect:
 
 `ignore` patterns are gitignore syntax relative to the pair root
 (`~/Sync` ↔ `/`). To change what syncs: edit the `ignore` list in
-`modules/home/cookiegigi/programs/backup.nix`, rebuild, then
+`modules/home/cookiegigi/programs/filen-sync.nix`, rebuild, then
 `systemctl --user restart filen-sync`.
+
+## Machine bring-up
+
+The daemon starts with `default.target` and retries every 10 s until it
+can log in, so the only manual step on a new machine is the one-time
+authentication (credentials then persist in `~/.config/filen-cli`):
+
+```bash
+filen          # interactive: email + password (2FA if enabled), save them
+```
+
+- **xps**: populated 2026-12-04 (see the retirement section below).
+- **server**: added 2026-12-12 — full mirror like the laptop, same ignore
+  list. The Filen account password is not in sops, so the login is
+  interactive by design (same as xps's first run, `docs/backup-secrets.md`).
 
 ## Operations
 

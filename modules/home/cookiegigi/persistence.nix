@@ -5,7 +5,7 @@ _: {
       # GitHub CLI authentication and configuration
       ".config/gh"
       "Downloads"
-      # Filen two-way sync mirror (live data, ~95G; see programs/backup.nix)
+      # Filen two-way sync mirror (live data, ~95G; see programs/filen-sync.nix)
       "Sync"
       "nixos"
       "Projects"
@@ -28,7 +28,7 @@ _: {
       ".local/share/uv"
       # Stardew Valley (saves, SMAPI logs/config)
       ".config/StardewValley"
-      # Filen CLI credentials + session (backup uploads)
+      # Filen CLI credentials, session + sync DB (programs/filen-sync.nix)
       ".config/filen-cli"
       # mbsync staging Maildir for the weekly mail backup (programs/backup.nix)
       ".local/share/mail-backup"
