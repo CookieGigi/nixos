@@ -8,6 +8,7 @@ container bridges. Caddy's private-source check remains in front of HTTPS.
 | Anonymous | All, including cached upstream images | Read only |
 | `caddy-publisher` | Exactly `caddy-cloudflare` | Read, create, update |
 | `caddy-publisher` | All other repositories | Read only |
+| Authelia SSO user | All | Read only |
 
 No identity has delete or administrator privileges. Anonymous reads deliberately
 allow LAN clients and reachable containers to download images; this does not
@@ -19,7 +20,61 @@ Authelia browser redirects. Other paths, including the web UI, still require
 Authelia. Browser SSO does not confer publisher rights. Do not expose this hostname
 through Cloudflare Tunnel.
 
-## Bootstrap Before Deployment
+## Web UI Login (Authelia OIDC)
+
+The zui login page added by the newer Zot releases can authenticate through an
+OpenID Connect provider instead of htpasswd. Zot is registered as the
+confidential `zot` client in Authelia (two-factor policy, no PKCE — Zot only
+sends PKCE for public clients), with the callback
+`https://zot.cookiegigi.com/zot/auth/callback/oidc`. Zot maps the Authelia
+`preferred_username` claim to the registry identity and `groups` to
+access-control groups; both scopes are requested together with `openid`,
+`profile` and `email`.
+
+Because no access-control policy grants that identity more than the default,
+an SSO login yields read-only browsing plus Zot API keys with the same
+read-only permissions. Publisher pushes still require the `caddy-publisher`
+htpasswd over `/v2`. The login flow resolves the issuer through the Caddy
+front door (`AddHost=auth.cookiegigi.com:192.168.1.49`), so TLS verification
+stays enabled and no direct Authelia port is reachable.
+
+The whole config.json is rendered as a SOPS template
+(`authelia-zot-client-secret` placeholder) because the OIDC client secret must
+not live in the world-readable Nix store. `http.externalUrl` is required so
+the browser redirects return to the Caddy origin.
+
+### Bootstrap And Rotation
+
+From the repository root, with access to the SOPS age key:
+
+```sh
+nix run path:.#bootstrap-zot-oidc
+```
+
+No interactive input is required: the script generates the confidential-client
+credentials with Authelia's own generator and adds the encrypted entries
+`authelia-zot-client-secret` (rendered into Zot's config template) and
+`authelia-zot-client-digest` (mounted for Authelia). Both keys must always move
+together. It refuses to overwrite existing keys; rotate a compromised client
+with `nix run path:.#bootstrap-zot-oidc -- --rotate`, then redeploy. Until the
+entries exist, secret installation fails, so bootstrap before switching.
+
+After an explicitly approved server rebuild, refresh the generated Quadlets
+and both consumers:
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl restart authelia.service zot.service
+sudo systemctl --no-pager --full status zot.service authelia.service
+```
+
+Then verify from the laptop: open `https://zot.cookiegigi.com` (Authelia
+forward-auth first), and sign in on the Zot login page with the Authelia
+provider. Expect the two-factor prompt and a return to the UI logged in as
+your Authelia username. Registry CLI behavior is unchanged
+(`podman login` still uses `caddy-publisher`).
+
+## Publisher Credentials (htpasswd)
 
 From the repository root, with access to the SOPS age key:
 
@@ -150,5 +205,5 @@ The policy passed isolated tests against upstream Zot v2.1.21: anonymous reads,
 publisher creates/updates, rejection of anonymous writes, wrong credentials,
 publisher writes outside the exact repository, and all tested delete attempts.
 This does not certify the deployed `latest` image, cache synchronization, the
-web UI, or the live Podman secret mapping. Validate those after deployment before
-considering the rollout complete.
+web UI, the OIDC login flow, or the live Podman secret mapping. Validate those
+after deployment before considering the rollout complete.

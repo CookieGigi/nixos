@@ -103,6 +103,21 @@ identity_providers:
         grant_types: [authorization_code]
         token_endpoint_auth_method: client_secret_basic
         userinfo_signed_response_alg: none
+      - client_id: zot
+        client_name: Zot
+        client_secret: '{{ secret "/secrets/authelia-zot-client-digest" }}'
+        public: false
+        authorization_policy: two_factor
+        # Zot's confidential OIDC client uses the plain authorization-code flow;
+        # it only sends PKCE when no client secret is configured.
+        require_pkce: false
+        redirect_uris:
+          - https://zot.cookiegigi.com/zot/auth/callback/oidc
+        scopes: [openid, profile, email, groups]
+        response_types: [code]
+        grant_types: [authorization_code]
+        token_endpoint_auth_method: client_secret_basic
+        userinfo_signed_response_alg: none
       - client_id: bookorbit
         client_name: BookOrbit
         public: true

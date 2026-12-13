@@ -274,6 +274,19 @@
           });
       };
 
+      bootstrap-zot-oidc = {
+        type = "app";
+        meta.description = "Bootstrap or rotate encrypted Zot OIDC client credentials";
+        program = let
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+        in
+          pkgs.lib.getExe (pkgs.writeShellApplication {
+            name = "bootstrap-zot-oidc";
+            runtimeInputs = with pkgs; [sops authelia jq coreutils];
+            text = builtins.readFile ./scripts/bootstrap-zot-oidc.sh;
+          });
+      };
+
       edit-secrets = {
         type = "app";
         meta.description = "Edit SOPS-encrypted secrets using the configured age key";

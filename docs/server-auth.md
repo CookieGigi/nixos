@@ -10,9 +10,12 @@ Caddy terminates HTTPS using the existing Cloudflare DNS-01 configuration.
 | Blocky HTTP | Caddy forward authentication | `admins` group and two factors |
 | Immich | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 | Paperless | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
+| Zot | Native OIDC for the zui login page; registry API keeps htpasswd | Two-factor SSO; read-only registry identity |
 
 Zot uses native publisher authentication for its registry API and Authelia for
-its web UI; see [Zot Registry Security](zot-security.md). This does not add API
+its web UI; the zui login page added by newer Zot releases signs in through the
+`zot` OIDC client and receives a read-only registry identity. See
+[Zot Registry Security](zot-security.md). This does not add API
 authentication to Llama or replace Jellyfin/Home Assistant login.
 Local application passwords bypass IdP MFA intentionally as a recovery path.
 
@@ -88,6 +91,10 @@ The command adds these encrypted entries to `secrets/secrets.yaml`:
 | `authelia-paperless-client-digest` | PBKDF2 digest for Authelia |
 | `immich-settings` | Complete exported baseline configuration as a JSON string |
 
+The Zot UI-login client credentials are added separately by
+`nix run path:.#bootstrap-zot-oidc` (`authelia-zot-client-secret` and
+`authelia-zot-client-digest`); see [Zot Registry Security](zot-security.md).
+
 It refuses existing identity/bootstrap keys rather than rotating them, preserves
 unrelated entries, and writes only ciphertext to temporary files. The original
 Immich export may contain secrets: protect it and remove it after confirming the
@@ -115,7 +122,7 @@ Do not set SOPS `restartUnits` to Quadlet-generated services: NixOS 26.11's
 activation restart handling looks for static unit files in the new generation,
 where these units do not exist. After future secret/template updates, explicitly
 restart the affected consumers after switching. This includes Authelia, Immich,
-Paperless and BookOrbit, and their database containers when DB credentials change.
+Paperless, Zot and BookOrbit, and their database containers when DB credentials change.
 Changing an environment-file password alone does not rotate an existing database
 role's password; database credential rotation needs a coordinated procedure.
 
