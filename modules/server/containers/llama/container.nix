@@ -123,6 +123,16 @@ in {
   };
 
   systemd.services = {
+    # Cgroup ceiling for the oci-containers-generated llama service: llama.cpp
+    # silently spills model layers into system RAM when VRAM is short, and a
+    # model load/switch is CPU + IO heavy. 2 cores / 8G keeps a pathological
+    # load bounded (llama slows or gets killed — the box survives either way,
+    # cf. the 2026-12-13 immich re-scan incident).
+    podman-llama.serviceConfig = {
+      CPUQuota = "200%";
+      MemoryMax = "8G";
+    };
+
     llama-model-migrate = {
       description = "Migrate llama models to /media HDD storage";
       wantedBy = ["multi-user.target"];
