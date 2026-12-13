@@ -39,8 +39,10 @@ Exclusions in effect:
 
 - `90_BACKUPS/` — machine/server backup tier (server instances zip, LUKS
   header, config tar snapshots, credentials). Intentionally **not** mirrored
-  to either client; it is served by the backup tooling instead (see
-  `docs/backup-secrets.md`, restic/btrbk TODO).
+  to either client; it is served by the backup tooling instead: the restic
+  repos `xps-restic` (xps job, `docs/restic-backup.md`) and `server-restic`
+  (server job, `docs/server-backup.md`) ride the same localhost `filen
+  webdav` + rclone route; see also `docs/backup-secrets.md`.
 - All dotfiles (`excludeDotFiles`), so Filen's `/.filen` metadata and the
   daemon-written `.filenignore` stay local/cloud-internal and never
   round-trip through the sync.

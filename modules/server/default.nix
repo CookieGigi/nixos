@@ -10,6 +10,7 @@
     ./monitoring-grafana.nix
     ./storage-layout.nix
     ./restic-server.nix
+    ./restic-backup.nix
     ./container.nix
     ./podman.nix
     ./containers/immich

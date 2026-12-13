@@ -1,0 +1,141 @@
+# Restic 3-2-1 backup — server
+
+Weekly (Sat 06:00, `server-restic-backup.timer`, `Persistent` — a powered-off
+server catches up on boot) restic snapshots of `/persist` — the app state the
+containers own — into **two encrypted repos**, giving three copies on two
+media with one offsite. The system-level twin of the xps job
+([restic-backup.md](restic-backup.md)): `/persist` app data is owned by the
+service users, so this runs as root, not as a home-manager unit.
+
+| Copy | Location | Medium |
+|------|----------|--------|
+| 1 | the live tree on the NVMe (`/persist`) | — |
+| 2 | `/backup/server-restic` | on-site HDD (cold tier behind `medialuks`) — survives NVMe death |
+| 3 | `rclone:FILEN:90_BACKUPS/server-restic` on the Filen drive (2.5 TiB plan) | offsite cloud |
+
+Copy 3 rides `restic copy` from the local repo — the job never re-reads the
+tree for the cloud copy, only missing blobs go over the uplink. The cloud repo
+is reached through a localhost `filen webdav` proxy (`filen-webdav-proxy.service`,
+port 1902) + rclone's webdav backend — the same route the xps job validated
+live on 2026-12-06 (init/backup/restore through the proxy, sha256-identical
+round-trip). `90_BACKUPS/` is sync-ignored, so repo files never land in
+`~/Sync`.
+
+The proxy runs as `cookiegigi` so the CLI reuses the data dir that
+`filen-sync.service` keeps authenticated (the sops auth-config symlink —
+[filen.md](filen.md) bring-up). The backup script starts it before the cloud
+phase and stops it (plus its EXIT trap) after; it is never wanted at boot, and
+a leftover after a systemd kill is harmless: localhost-only behind its own
+basic auth.
+
+## What is in the set — and why /media is not
+
+The 2026-12-13 dedup audit (sha256, both sides) settled the deferred TODO
+prerequisite: `/media` is **100 % covered by the Filen drive** — 81.22 GiB
+byte-identical to the JD tree, and the 39.8 GiB album zip
+(`Download 2026-07-31…zip`) 99.92 % identical; the stragglers were migrated
+into the tree and the zip deleted. `/media` already has three copies (cloud +
+both local mirrors), so it is not backed up here.
+
+The backup set is `/persist` minus the excludes
+(`restic-excludes-server` in [restic-backup.nix](../modules/server/restic-backup.nix)):
+
+| Exclude | Reason |
+|---------|--------|
+| `home/cookiegigi/Sync` | the cloud mirror itself — backing it up to the cloud is circular |
+| `var/lib/llama-cpp`, `speaches/cache`, `immich/model-cache` | re-downloadable model weights |
+| `jellyfin/cache` | regenerable transcode/artwork cache |
+| `tmp` | scratch space (any path segment named `tmp`) |
+
+~21 GiB effective source: immich (library + postgres; the model cache is
+excluded), paperless, minecraft, jellyfin config, fileflows, bookorbit, the
+small service dirs, plus the sops age key (`/persist/var/lib/sops-nix` — the
+trust root, inside the backup by design; the repo password in Bitwarden is
+what makes this recoverable) and the filen daemon state
+(`~/.config/filen-cli` — the sync DB, so a restore does not force a full
+re-population of the 96 GiB mirror).
+
+Live databases (immich/postgres, prometheus) are snapshotted crash-consistent —
+the same guarantee a power cut gives; postgres recovers via WAL replay on
+restore. A `pg_dump` pre-step is a possible refinement, not wired yet.
+
+## Secrets
+
+| Key | File | Used by | Notes |
+|-----|------|---------|-------|
+| `server-restic-repo-password` | `secrets/server-restic.yaml` (sops, both age recipients) | root: `RESTIC_PASSWORD_FILE` | **the only key to both server repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sops -d secrets/server-restic.yaml`. Separate trust domain from the xps `restic-repo-password` |
+| `filen-webdav-user` / `filen-webdav-pass` | `secrets/backup.yaml` (shared with xps) | the proxy unit + rclone env | proxy basic auth, NOT Filen account credentials |
+
+## Retention
+
+- Local repo: `forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune` every run.
+- Cloud repo: same `forget` (no weekly prune — WebDAV prune rewrites packs),
+  then on the first run of each month: `prune` + `check` on the cloud repo
+  and `check` on the local repo.
+
+## Monitoring
+
+Same contract as [backup-monitoring.md](backup-monitoring.md), minus the toast
+surface (headless): `backup-state` (in the module) writes
+`/persist/backups/backup-monitor/server-restic.json` (single writer, atomic
+tmp+mv) and appends transition-only lines to `events.log`; the journal holds
+full fidelity. Every state change also rewrites
+`/run/node-exporter/backup.prom` — gauges `homelab_backup_last_success_timestamp_seconds`,
+`homelab_backup_consecutive_failures`, `homelab_backup_running`,
+`homelab_backup_last_duration_seconds` — scraped by the node-exporter
+textfile collector (30 s, [monitoring.nix](../modules/server/monitoring.nix)),
+so the metrics are the freshness check. Grafana alert / quickshell pill wiring
+is a deliberate later step; the contract is already readable today:
+
+```bash
+ssh server cat /persist/backups/backup-monitor/server-restic.json
+curl -s localhost:9100/metrics | grep homelab_backup
+```
+
+## Operations
+
+```bash
+systemctl list-timers server-restic-backup*         # next elapse
+sudo systemctl start server-restic-backup.service   # manual run (root: /persist app state)
+journalctl -u server-restic-backup -f                # progress
+restic -r /backup/server-restic snapshots            # needs RESTIC_PASSWORD_FILE (below)
+```
+
+For manual restic commands:
+
+```bash
+export RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password
+```
+
+Failures retry hourly (`StartLimitIntervalSec = 0`); a flaky proxy start must
+not leave the offsite copy a week behind.
+
+## Restore
+
+```bash
+# from the local repo (paths in snapshots start with /persist)
+sudo RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password \
+  restic -r /backup/server-restic restore latest --target /tmp/restored
+
+# cloud-only (local disk dead): start the proxy manually, then
+sudo systemctl start filen-webdav-proxy.service
+sudo env RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password \
+  RCLONE_CONFIG_FILEN_TYPE=webdav \
+  RCLONE_CONFIG_FILEN_URL=http://127.0.0.1:1902 \
+  RCLONE_CONFIG_FILEN_VENDOR=other \
+  RCLONE_CONFIG_FILEN_USER="$(cat /run/secrets/filen-webdav-user)" \
+  RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$(cat /run/secrets/filen-webdav-pass)")" \
+  restic -r 'rclone:FILEN:90_BACKUPS/server-restic' snapshots
+```
+
+The repo password is required for every path — if Bitwarden, sops and the
+server are all lost, the backups are unreadable by design.
+
+## Bring-up / verification status
+
+- The proxy + rclone + `restic copy` route itself was validated live from xps
+  on 2026-12-06 (see [restic-backup.md](restic-backup.md)); this job reuses
+  the identical mechanics with its own repo path and password.
+- Pending: `make server-switch`, then a first manual run
+  (`sudo systemctl start server-restic-backup`) and a restore drill on one
+  dataset (e.g. paperless) — record timings and snapshot IDs here.

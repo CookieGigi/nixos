@@ -30,6 +30,35 @@ _: {
         owner = "cookiegigi";
         mode = "0400";
       };
+
+      # Server-side restic repo password (restic-backup.nix → docs/
+      # server-backup.md). One password for BOTH server repos — the
+      # local /backup/server-restic repo and the cloud copy in Filen
+      # 90_BACKUPS/server-restic — deliberately a separate trust domain
+      # from the xps repos (restic-repo-password in backup.yaml), so
+      # rotation on either side never touches the other. The Bitwarden
+      # copy is part of the runbook (docs/backup-secrets.md); without
+      # it the server backups are unreadable by design.
+      "server-restic-repo-password" = {
+        sopsFile = ../../secrets/server-restic.yaml;
+        owner = "root";
+        mode = "0400";
+      };
+
+      # filen webdav proxy basic-auth credentials, shared with the xps
+      # backup job (backup.yaml). Owner cookiegigi: the proxy unit runs
+      # as that user (restic-backup.nix → webdavProxy); the root backup
+      # script reads the same tmpfs copies for its rclone env.
+      "filen-webdav-user" = {
+        sopsFile = ../../secrets/backup.yaml;
+        owner = "cookiegigi";
+        mode = "0400";
+      };
+      "filen-webdav-pass" = {
+        sopsFile = ../../secrets/backup.yaml;
+        owner = "cookiegigi";
+        mode = "0400";
+      };
     };
   };
 }
