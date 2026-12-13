@@ -101,7 +101,7 @@ in {
       # GPU exclusivity (2026-12-13, user decision): the two box freezes both
       # hit at ML's first CUDA inference while llama + speaches (Whisper +
       # Kokoro, preloaded at boot) held CUDA contexts. Every other GPU client
-      # is now off boot autostart (llama, speaches, fileflows; open-webui off
+      # is now off boot autostart (llama, speaches; open-webui off
       # too because it hard-Requires them) — ML runs as the ONLY CUDA process.
       # If a scan still freezes in this config, the driver/GPU itself is the
       # culprit → revert to CPU-only ML (git log this file) + nvidia driver

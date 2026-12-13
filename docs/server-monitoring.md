@@ -57,7 +57,7 @@ accordingly.
 The server-wide Podman default log driver is journald. Newly started
 containers use it; existing containers may need recreation for their logging
 configuration to change. Alloy ships journal entries, not arbitrary files
-under `/persist` (for example, FileFlows' own log directory).
+under `/persist`.
 
 Grafana evaluates provisioned disk, CPU, RAM, node exporter, GPU exporter,
 llama, and collector staleness rules every minute. A permanent mute timing

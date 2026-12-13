@@ -51,7 +51,7 @@ so a partially-synced mirror copy is never consumed) from
   wedged. Not resource exhaustion (cgroup caps were live the second time
   and did not help). Resolution (user decision): **immich-ML gets the GPU
   exclusively** — every other CUDA client is off boot autostart (llama,
-  speaches, fileflows; open-webui too, since it hard-Requires llama +
+  speaches; open-webui too, since it hard-Requires llama +
   speaches). Before a scan: `sudo systemctl stop podman-llama speaches
   speaches-model-download open-webui` (VRAM must show ~0 before starting).
   The AI stack comes back with `systemctl start open-webui`.

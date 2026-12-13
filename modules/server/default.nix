@@ -23,7 +23,6 @@
     ./containers/searxng
     ./containers/hermes
     ./containers/signal-cli
-    ./containers/fileflows
     ./containers/blocky
     ./containers/caddy
     ./containers/authelia

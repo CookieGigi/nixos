@@ -135,14 +135,6 @@
       }
     }
 
-    fileflows.cookiegigi.com {
-      route {
-        import private_only
-        import authelia
-        reverse_proxy fileflows:5000
-      }
-    }
-
     photo.cookiegigi.com {
       route {
         import private_only
@@ -216,7 +208,6 @@ in {
       Network=authelia.network
       Network=blocky-proxy.network
       Network=bookorbit.network
-      Network=fileflows-proxy.network
       Network=home-assistant-proxy.network:ip=10.89.100.2
       Network=immich.network
       Network=jellyfin.network

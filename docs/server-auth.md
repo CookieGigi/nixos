@@ -8,7 +8,6 @@ Caddy terminates HTTPS using the existing Cloudflare DNS-01 configuration.
 | --- | --- | --- |
 | Authelia | Login, MFA enrollment, OIDC discovery | Private-network HTTPS |
 | Blocky HTTP | Caddy forward authentication | `admins` group and two factors |
-| FileFlows | Caddy forward authentication | `admins` group and two factors |
 | Immich | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 | Paperless | Native OIDC, explicit account linking | Two-factor SSO; local login retained |
 
@@ -19,7 +18,7 @@ Local application passwords bypass IdP MFA intentionally as a recovery path.
 
 ## Network Boundary
 
-Caddy rejects non-private source addresses on all five hosts above, using
+Caddy rejects non-private source addresses on all four hosts above, using
 `remote_ip`, not a client-supplied forwarding header. This permits LAN, loopback,
 RFC1918 container/routed VPN networks and IPv6 ULA. It does **not** provision a VPN
 or allow CGNAT `100.64.0.0/10`, including typical Tailscale addresses. Review the
@@ -34,25 +33,25 @@ Authelia, Immich, and wger (see [Cloudflare Tunnel](cloudflare-tunnel.md)).
 Other routes still require split DNS and LAN/VPN connectivity.
 
 Authelia has an internal network shared only with Caddy and no published port.
-Caddy reaches the four applications by container DNS. Ports 4000, 5000, 2283 and
+Caddy reaches the three applications by container DNS. Ports 4000, 2283 and
 8000 are no longer published, preventing direct backend access outside container
 networks. Blocky's TCP/UDP DNS port 53 remains available. Container administrators
 and containers sharing a backend network remain inside the trust boundary.
 
-Caddy's only default-route network is `caddy`. Its Authelia, Blocky, FileFlows and
+Caddy's only default-route network is `caddy`. Its Authelia, Blocky and
 Home Assistant connections use internal networks, which add no default routes.
-Blocky and FileFlows retain their own egress networks and each shares a separate
-internal proxy network with Caddy. Attaching Caddy directly to their egress
-networks creates competing default routes: published-port replies can leave via
+Blocky retains its own egress network and shares a separate
+internal proxy network with Caddy. Attaching Caddy directly to its egress
+network creates competing default routes: published-port replies can leave via
 the wrong bridge and be dropped by the host's strict reverse-path filter.
-Keep that filter enabled. When migrating to these proxy networks, restart Blocky,
-FileFlows and Caddy after switching; no existing networks need to be deleted.
+Keep that filter enabled. When migrating to these proxy networks, restart Blocky
+and Caddy after switching; no existing networks need to be deleted.
 
 Immich and Paperless reach the HTTPS issuer through an explicit host mapping;
 normal TLS verification stays enabled. Caddy strips incoming identity headers
 before its auth request and copies them only from a successful Authelia response.
 Native OIDC apps are not behind forward-auth, preserving API and mobile protocols.
-FileFlows workers/API automation and direct Blocky HTTP clients now require a
+Direct Blocky HTTP clients now require a
 separate non-browser authentication design; there is no unauthenticated exception.
 
 ## Bootstrap
@@ -109,7 +108,7 @@ actually restarted, not merely that their source files changed. For this rollout
 
 ```sh
 sudo systemctl daemon-reload
-sudo systemctl restart authelia immich-server paperless blocky fileflows caddy
+sudo systemctl restart authelia immich-server paperless blocky caddy
 ```
 
 Do not set SOPS `restartUnits` to Quadlet-generated services: NixOS 26.11's
@@ -225,7 +224,7 @@ update both the original client secret and matching digest. Use hexadecimal
 client secrets because application template substitution is not JSON escaping.
 
 Keep SSH key access and local Immich/Paperless administrator credentials outside
-the IdP. If Authelia is unavailable, Blocky HTTP and FileFlows fail closed, but DNS
+the IdP. If Authelia is unavailable, Blocky HTTP fails closed, but DNS
 and the native application login paths remain independent. If restoring an older
 configuration, review whether it republishes backend ports or removes MFA gates.
 
@@ -234,9 +233,9 @@ configuration, review whether it republishes backend ports or removes MFA gates.
 - Confirm private DNS, HTTPS certificates, and
   `https://auth.cookiegigi.com/.well-known/openid-configuration` from both a client
   and an application container. The issuer must exactly match the configured URL.
-- Unauthenticated Blocky/FileFlows access must redirect to Authelia. Spoofing
+- Unauthenticated Blocky access must redirect to Authelia. Spoofing
   `Remote-User` or `X-Forwarded-For` must not grant access.
-- From a separate LAN machine, confirm ports 4000, 5000, 2283, 8000 and 9091 cannot
+- From a separate LAN machine, confirm ports 4000, 2283, 8000 and 9091 cannot
   be reached directly; confirm DNS on 53 still works.
 - Confirm non-private ingress is denied, including IPv6 and the real router/VPN
   path. Do not infer this from DNS records alone.

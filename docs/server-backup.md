@@ -51,7 +51,7 @@ The backup set is `/persist` minus the excludes
 first full run stored 66.649 GiB compressed into each repo, so ~67 GiB on
 the HDD and ~67 GiB in the cloud per full set, weeklies are a few MiB):
 immich (library + postgres; the model cache is excluded), paperless,
-minecraft, jellyfin config, fileflows, bookorbit, the small service dirs,
+minecraft, jellyfin config, bookorbit, the small service dirs,
 plus the sops age key (`/persist/var/lib/sops-nix` — the trust root, inside
 the backup by design; the repo password in Bitwarden is what makes this
 recoverable) and the filen daemon state (`~/.config/filen-cli` — the sync
