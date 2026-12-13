@@ -47,13 +47,21 @@ The backup set is `/persist` minus the excludes
 | `jellyfin/cache` | regenerable transcode/artwork cache |
 | `tmp` | scratch space (any path segment named `tmp`) |
 
-~21 GiB effective source: immich (library + postgres; the model cache is
-excluded), paperless, minecraft, jellyfin config, fileflows, bookorbit, the
-small service dirs, plus the sops age key (`/persist/var/lib/sops-nix` — the
-trust root, inside the backup by design; the repo password in Bitwarden is
-what makes this recoverable) and the filen daemon state
-(`~/.config/filen-cli` — the sync DB, so a restore does not force a full
-re-population of the 96 GiB mirror).
+~123 GiB logical source (~1.17M files — the immich state dominates; first full
+run stored 66.649 GiB compressed into each repo, so ~67 GiB on the HDD and
+~67 GiB in the cloud per full set, weeklies are a few MiB): immich (library +
+postgres; the model cache is excluded), paperless, minecraft, jellyfin
+config, fileflows, bookorbit, the small service dirs, plus the sops age key
+(`/persist/var/lib/sops-nix` — the trust root, inside the backup by design;
+the repo password in Bitwarden is what makes this recoverable) and the filen
+daemon state (`~/.config/filen-cli` — the sync DB, so a restore does not
+force a full re-population of the 96 GiB mirror).
+
+> Sizing pitfall, found live: measuring the set with `du` as an unprivileged
+> user silently skips the service-owned 700 dirs (postgres, minecraft,
+> paperless…) and undersells it as ~21 GiB. `du` also reports BTRFS
+> *compressed* usage while restic counts logical bytes. restic's own
+> "processed X files, Y GiB" summary is the ground truth.
 
 Live databases (immich/postgres, prometheus) are snapshotted crash-consistent —
 the same guarantee a power cut gives; postgres recovers via WAL replay on
@@ -152,6 +160,20 @@ server are all lost, the backups are unreadable by design.
   changed from `restic snapshots` (exits 1 on a valid-but-empty repo — the
   retry would have re-inited and died) to `restic cat config`. Both verified
   empirically before shipping.
-- Pending: successful first run (re-switch, then
-  `sudo systemctl start server-restic-backup`) and a restore drill on one
-  dataset (e.g. paperless) — record timings and snapshot IDs here.
+- First run 2026-12-13 08:33→09:23 (49:34 wall, 45 min CPU): local snapshot
+  `36fa37e1` (26:12, 1,167,909 files / 123.455 GiB processed, 95.295 GiB
+  added, 66.649 GiB stored), cloud repo `50a2ab7371` at
+  `90_BACKUPS/server-restic` initialized through the proxy, `restic copy`
+  uploaded in ~23 min, both `forget` policies applied clean.
+- Second run the same day (09:26, 62 s end-to-end): `using parent snapshot
+  36fa37e1`, 113 changed files / 118 MiB added (26 MiB stored), snapshot
+  `b4414475` — the incremental path and the weekly cadence verified.
+- Restore drill passed: path-scoped restore of paperless from the local
+  repo, sha256 of the largest pre-snapshot file identical live vs restored
+  (the drill script only cleans up after the identical check — its cleanup
+  completed), cloud snapshots listed through the proxy, proxy stopped by
+  the trap.
+- False alarm chased and closed: the set *looked* 5× too big until it
+  turned out unprivileged `du` silently skips the service-owned dirs (see
+  the sizing pitfall above) — the excludes work; the repo storing 66.6 GiB
+  is itself proof the 97 GiB `~/Sync` mirror is not in it.
