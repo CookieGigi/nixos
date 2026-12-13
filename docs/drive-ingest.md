@@ -44,6 +44,11 @@ so a partially-synced mirror copy is never consumed) from
   the next scan. After the first scan: Library → remove offline assets.
   Albums referencing old external assets may need re-adding. Thumbnails
   re-generate for the new paths (background job, one-off).
+  **Incident 2026-12-13**: the first full re-scan wedged the whole box
+  (~1 h, sshd starved) — the ML batch ran unbounded on CPU. The re-scan
+  is only safe *after* the llama VRAM caps + immich `CPUQuota`/`MemoryMax`
+  (deployed 2026-12-13); supervise with `nvidia-smi` + `uptime` while it
+  runs — load should stay sane with GPU ML doing the embeddings.
 - **jellyfin**: check its library paths — they must exist under the new
   `/media/videos` content (e.g. point a library at `/media/videos` itself
   rather than a subdir that only existed in the old tree).

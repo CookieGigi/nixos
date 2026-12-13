@@ -110,6 +110,10 @@ in {
       HealthStartPeriod=120s
 
       [Service]
+      # Hard caps: an ML batch that cannot get VRAM falls back to CPU and can peg
+      # every core (2026-12-13: whole box starved for ~1h, sshd unreachable).
+      CPUQuota=400%
+      MemoryMax=6G
       RestartSec=5
       Restart=always
 
@@ -136,7 +140,8 @@ in {
       Network=immich-internal.network
       Network=immich.network
       AddHost=auth.cookiegigi.com:192.168.1.49
-      AddDevice=nvidia.com/gpu=all
+      # No GPU device: immich-server does no inference — ML runs in
+      # immich-machine-learning (TODO: server GPU item).
       Volume=/persist/immich/library:/data
       Volume=/etc/localtime:/etc/localtime:ro
       Volume=/srv/sync/80_PHOTOS:/media/pictures:ro
@@ -161,6 +166,10 @@ in {
       RuntimeDirectory=immich-config
       RuntimeDirectoryMode=0755
       ExecStartPre=${prepareConfig}
+      # Hard caps: library scans / thumbnail generation are unbounded CPU+RAM
+      # storms otherwise (see the 2026-12-13 incident note above).
+      CPUQuota=400%
+      MemoryMax=6G
       RestartSec=5
       Restart=always
 
