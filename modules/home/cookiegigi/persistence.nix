@@ -36,6 +36,12 @@ _: {
       # freshness nag state (programs/backup.nix → backup-state helper).
       # Without this every reboot looks like "never backed up".
       ".local/state/backup-monitor"
+      # systemd user timer stamps (stamp-*.timer, mtime = last trigger):
+      # the memory Persistent= reads to catch up missed slots at boot.
+      # On tmpfs every reboot looked like a never-run timer, so a Sunday
+      # slot missed while the laptop is powered off was skipped, not
+      # caught up on the next boot (backup timers: programs/backup.nix).
+      ".local/share/systemd/timers"
     ];
   };
 }

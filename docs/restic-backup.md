@@ -1,7 +1,9 @@
 # Restic 3-2-1 backup — xps
 
-Weekly (Sun 04:15, `restic-backup.timer`, `Persistent` — a sleeping laptop
-catches up on wake) restic snapshots of `/persist/home/cookiegigi` — the
+Weekly (Sun 04:15, `restic-backup.timer`, `Persistent` — a missed run
+catches up on wake, or at next boot when powered off via the persisted
+stamp dir `~/.local/share/systemd/timers`) restic snapshots of
+`/persist/home/cookiegigi` — the
 exact set `persistence.nix` curates — into **two encrypted repos**, giving
 three copies on two media with one offsite:
 

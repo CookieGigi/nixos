@@ -5,8 +5,9 @@ Declarative source: `modules/home/cookiegigi/programs/backup.nix`
 
 ## What it does
 
-Every **Sunday 03:00** (`Persistent = true`: a missed run fires on the next
-wake), one oneshot service runs two independent phases and drops two tars
+Every **Sunday 03:00** (`Persistent = true`: a missed run fires on the
+next wake — or at next boot when powered off, via the persisted stamp
+dir), one oneshot service runs two independent phases and drops two tars
 into `~/Sync/85_MAIL/` — from there the existing filen-cli two-way sync
 carries them to the cloud (see `docs/filen.md`):
 

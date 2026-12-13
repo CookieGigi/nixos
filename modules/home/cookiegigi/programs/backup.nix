@@ -502,7 +502,9 @@ in {
     services = {
       # Weekly backup (see the let-bindings above for the design). The
       # timer is persistent: a laptop that sleeps through Sunday 03:00
-      # runs the missed job on the next wake instead of skipping a week.
+      # runs the missed job on the next wake instead of skipping a week;
+      # one powered off at the slot catches up at next boot — which
+      # needs the persisted stamp dir (persistence.nix).
       mail-backup = {
         Unit = {
           Description = "Weekly mail + Thunderbird profile backup (docs/mail-backup.md)";
