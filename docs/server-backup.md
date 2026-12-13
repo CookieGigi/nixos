@@ -63,7 +63,7 @@ restore. A `pg_dump` pre-step is a possible refinement, not wired yet.
 
 | Key | File | Used by | Notes |
 |-----|------|---------|-------|
-| `server-restic-repo-password` | `secrets/server-restic.yaml` (sops, both age recipients) | root: `RESTIC_PASSWORD_FILE` | **the only key to both server repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sops -d secrets/server-restic.yaml`. Separate trust domain from the xps `restic-repo-password` |
+| `server-restic-repo-password` | `secrets/server-restic.yaml` (sops, both age recipients) | root: `RESTIC_PASSWORD_FILE` | **the only key to both server repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sudo SOPS_AGE_KEY_FILE=/persist/var/lib/sops-nix/key.txt sops -d secrets/server-restic.yaml` (the age key is root-only — a bare `sops -d` in a user shell has no key and fails with "Failed to get the data key", the server itself decrypts fine). Separate trust domain from the xps `restic-repo-password` |
 | `filen-webdav-user` / `filen-webdav-pass` | `secrets/backup.yaml` (shared with xps) | the proxy unit + rclone env | proxy basic auth, NOT Filen account credentials |
 
 ## Retention
@@ -136,6 +136,9 @@ server are all lost, the backups are unreadable by design.
 - The proxy + rclone + `restic copy` route itself was validated live from xps
   on 2026-12-06 (see [restic-backup.md](restic-backup.md)); this job reuses
   the identical mechanics with its own repo path and password.
-- Pending: `make server-switch`, then a first manual run
-  (`sudo systemctl start server-restic-backup`) and a restore drill on one
-  dataset (e.g. paperless) — record timings and snapshot IDs here.
+- Switched live 2026-12-13 08:21: sops deployed
+  `server-restic-repo-password` / `filen-webdav-user` / `filen-webdav-pass`,
+  the timer is armed (next elapse Sat 06:00) and the proxy unit is in place.
+- Pending: first manual run (`sudo systemctl start server-restic-backup`) and
+  a restore drill on one dataset (e.g. paperless) — record timings and
+  snapshot IDs here.
