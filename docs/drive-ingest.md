@@ -54,9 +54,11 @@ so a partially-synced mirror copy is never consumed) from
   speaches, fileflows; open-webui too, since it hard-Requires llama +
   speaches). Before a scan: `sudo systemctl stop podman-llama speaches
   speaches-model-download open-webui` (VRAM must show ~0 before starting).
-  The AI stack comes back with `systemctl start open-webui`. If a scan
-  still freezes even with ML as the sole CUDA process → the driver/GPU
-  itself: revert ML to CPU-only + update the nvidia driver (docs/TODO.md).
+  The AI stack comes back with `systemctl start open-webui`.
+  **Outcome (2026-12-13 14:30)**: with ML the sole CUDA process, the full
+  re-scan + ML/thumbnail batch completed cleanly on GPU (~10 min, VRAM
+  peak 9.1G, zero watchdog gaps) — multi-process CUDA contention was the
+  freeze trigger; the exclusivity design is the keeper.
 - **jellyfin**: check its library paths — they must exist under the new
   `/media/videos` content (e.g. point a library at `/media/videos` itself
   rather than a subdir that only existed in the old tree).
