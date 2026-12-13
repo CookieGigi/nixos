@@ -1,0 +1,108 @@
+# Changelog
+
+## 2026-12-13 — server: full service update (gen 282 → 284)
+
+Update-all-services run on `hosts/server`: flake inputs bumped, every container
+image pinned to an exact version, hermes + wger removed, and the podman
+keep-id fallout fixed. Deployed live via `make server-switch` + reboot and
+verified post-boot.
+
+### System (nixpkgs `2786a2a` 2026-11-21 → `a349d4b` 2026-12-09)
+
+| Component | Before | After |
+| --- | --- | --- |
+| NixOS | 26.11.20261121.2786a2a | 27.05.20261209.a349d4b |
+| Kernel | 7.3.5 | 7.3.8 |
+| NVIDIA driver | 595.112.07 | 620.85.02 |
+| systemd | 262 | 262.2 |
+| podman | 6.1.4 | 6.2.1 |
+| grafana | 13.3.1 | 13.3.2 |
+| alloy | 1.21.3 | 1.22.0 |
+| cloudflared | 2026.10.7 | 2026.11.1 |
+| restic-rest-server | 0.14.0 | 0.15.0 |
+| OpenSSH | 10.6p1 | 10.6p2 |
+| nodejs | 24.22.2 | 24.22.3 |
+| linux-firmware | 20261019 | 20261124 |
+
+~188 packages updated plus 17 added in the system closure; prometheus, loki
+and fail2ban were already current in that window. All flake inputs bumped
+(disko, home-manager, nixos-hardware, nixvim, sops-nix, quadlet-nix
+`07e4bc` → `b1ab23`, git-hooks, firefox-addons); the tag-pinned mistral-vibe
+v3.1.3 and devenv v2.2.2 stayed put.
+
+### Container images: floating tags → exact pins
+
+Every image reference is now exactly pinned — the version tag whose amd64
+manifest digest equals the floating tag's digest at resolution time, or
+`tag@sha256` where the registry publishes no matching version tag (same style
+as the existing caddy and openfoodfacts-mcp pins):
+
+| Service | Was | Now pinned |
+| --- | --- | --- |
+| jellyfin | `jellyfin:latest` | `jellyfin:12.4` |
+| open-webui | `open-webui:main` | `main@sha256:e395a164…` |
+| searxng | `searxng:latest` | `2026.12.12-24d2ed53d` |
+| signal-cli | `signal-cli-rest-api:rootless-latest` | `0.100-rootless` |
+| speaches | `speaches:latest-cuda` | `0.8.1-cuda` |
+| docling | `docling-serve-cpu:latest` | `v1.42.0` |
+| minecraft | `minecraft-server:java25` | `java25@sha256:f9553f…` |
+| llama.cpp | `llama.cpp:server-cuda` | `server-cuda-b13235` (running was b10156) |
+| paperless | `paperless-ngx:latest` | `3.6.0` |
+| paperless-db | `postgres:18` | `18.7` |
+| home-assistant | `home-assistant:stable` | `2026.12.2` |
+| zot | `zot:latest` | `v2.1.24` |
+| blocky | `blocky:latest` | `v0.38.0` |
+| bookorbit | `bookorbit:latest` | `3.12.0` |
+| bookorbit-db | `pgvector:pg18` | `1.0.0-pg18` |
+| paperless-broker | `valkey:9-alpine` | `9.2.2-alpine` |
+
+Already pinned, unchanged: immich v3.1.0 (+cuda), immich-db vectorchord,
+authelia 4.39.22, wger 2.7.0, immich-redis valkey 9.1.1, caddy and
+openfoodfacts-mcp digests. Newer upstream deliberately not auto-bumped:
+immich v3.4.2, authelia v4.39.28, speaches 0.8.3 (the floating tag still
+resolves to 0.8.1).
+
+### Removed
+
+- **hermes** — container stack, caddy site, authelia domain, blocky split-DNS,
+  the `hermes-tui` zsh alias and its quickshell comment, docs/hermes-tools.md.
+  signal-cli survives but is now orphaned (hermes was its only consumer) —
+  candidate for a future removal decision.
+- **wger** — container stack (app/db/cache/worker/beat), both caddy sites
+  including the public `:8443` tunnel route, docs/wger.md.
+
+### Deploy incidents
+
+1. First switch (gen 283) ended status 4: the nvidia CDI generator and llama
+   failed with driver/library mismatch — old kernel 7.3.5 still running against
+   the new 620.85.02 userspace. Resolved by the reboot (kernel 7.3.8, CDI
+   regenerated, llama restarted manually).
+2. **zot crash-looped** after the update. podman 6.2 changed rootful
+   `keep-id:uid=50` to map to the host zot user (uid 50) instead of host root,
+   and zot's registry tree plus its sops htpasswd were root-owned artifacts of
+   the old mapping. Fixed live with `chown -R 50:50 /persist/zot/registry` and
+   in the repo with `sops.secrets."zot-htpasswd".owner = "zot"` (gen 284).
+3. Eight quadlet-nix units (jellyfin, docling, minecraft, searxng, signal-cli,
+   openfoodfacts-mcp, open-webui, speaches) show `UnitFileState=bad ignored`
+   after the quadlet-nix bump — cosmetic only: boot-start, manual start and
+   switch restarts all verified working. Tracked in TODO.md.
+
+### Verified live
+
+Zero failed units. Prometheus/Grafana/Loki/Alloy ready. Blocky DNS and caddy
+routing working. Immich, paperless (+db/broker), jellyfin, minecraft,
+home-assistant, blocky, bookorbit (+db), docling, searxng, signal-cli and
+zot running on their pinned images. open-webui and speaches down by design
+(GPU-exclusivity autostart-off) and manually startable. hermes/wger units and
+users gone.
+
+### Follow-ups
+
+- xps not rebuilt against the new lock (the zsh alias removal lands there too).
+- Live cleanup on the server: `podman rm` the hermes/wger containers and the
+  `wger(-proxy)` networks, `podman image rm` hermes-agent / wger/server:2.7.0 /
+  postgres:15-alpine, delete `/persist/hermes` + `/persist/wger` if unwanted,
+  drop `hermes-dashboard-env` from sops, remove the wger route in the
+  Cloudflare tunnel dashboard (auth + photo stay).
+- llama.cpp jumped b10156 → b13235: the `--models-memory-margin` re-add noted
+  in the module is now testable.
