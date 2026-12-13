@@ -20,14 +20,6 @@
   # the stragglers were migrated into the JD tree and the zip deleted.
   # It already has three copies (cloud + both local mirrors).
   #
-  # The ~/Sync mirror IS in the set (drive-first ingest decision,
-  # 2026-12-13 — docs/drive-ingest.md): it is the drive's content, and
-  # the local repo becomes its versioned, cloud-decoupled copy — the
-  # one thing that survives a Filen-account compromise that would take
-  # the drive, both live mirrors and the cloud repo together. Mirrors
-  # the xps job, which has always included its mirror for the same
-  # reason (game saves, mail tars).
-  #
   # ── Monitoring (same contract as docs/backup-monitoring.md) ──────────
   # One writer per file: server-restic.json ← backupState only,
   # events.log append-only (transition-only lines, single-write appends
@@ -131,8 +123,13 @@
   '';
 
   resticExcludes = pkgs.writeText "restic-excludes-server" ''
-    # (~/Sync is NOT here by design — see the header comment: it rides
-    # the backup as the drive's versioned local copy.)
+    # The Filen cloud mirror — three copies exist (cloud + both live
+    # mirrors), and its VERSIONED copy already rides the xps job, whose
+    # LAN repo physically lives on this very HDD (docs/restic-backup.md).
+    # Decision 2026-12-13, drive-first ingest review: keep the server
+    # set lean (~123G logical) — the apps read the mirror, the xps repo
+    # restores it.
+    home/cookiegigi/Sync
     # Re-downloadable model weights (models.nix downloaders; speaches /
     # immich ML caches)
     var/lib/llama-cpp

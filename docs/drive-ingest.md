@@ -53,9 +53,11 @@ so a partially-synced mirror copy is never consumed) from
   area in the drive yet), paperless's archive-originals mount. Both are
   `/media` leftovers handled by the (pending, separate) `/media`
   retirement.
-- **Backup interaction**: the mirror now rides the server restic job
-  ([server-backup.md](server-backup.md)) — the local repo is the drive's
-  versioned, cloud-decoupled copy.
+- **Backup interaction**: the mirror stays excluded from the server
+  restic job (decision 2026-12-13) — its *versioned* copy rides the xps
+  job ([restic-backup.md](restic-backup.md)), whose LAN repo physically
+  lives on this server's HDD, so point-in-time recovery of the library
+  is already local. The server job keeps covering the app state.
 
 ## Operations
 
