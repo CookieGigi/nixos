@@ -39,8 +39,9 @@ _: {
       Restart=always
       RestartSec=5
 
-      [Install]
-      WantedBy=multi-user.target
+      # No [Install] (2026-12-13): crash-looped (132 restarts, re-pulling the
+      # image each cycle) and holds a GPU device — immich-ML gets the GPU
+      # exclusively. Fix the crash loop first, then re-enable deliberately.
     '';
   };
 }

@@ -1,7 +1,13 @@
-{pkgs, ...}: {
+{
+  lib,
+  pkgs,
+  ...
+}: {
   systemd.services.speaches-model-download = {
     description = "Download the Speaches STT and TTS models";
-    wantedBy = ["multi-user.target"];
+    # No boot autostart (2026-12-13): immich-ML gets the GPU exclusively.
+    # The AI stack is start-on-demand: systemctl start open-webui
+    wantedBy = [];
     requires = ["speaches.service"];
     after = ["speaches.service"];
     before = ["open-webui.service"];
@@ -52,4 +58,9 @@
     };
     serviceConfig.RestartSec = 5;
   };
+
+  # No boot autostart (2026-12-13): immich-ML gets the GPU exclusively —
+  # speaches preloads Whisper + Kokoro onto CUDA at boot otherwise. Manual:
+  #   systemctl start speaches speaches-model-download
+  systemd.services.speaches.wantedBy = lib.mkForce [];
 }

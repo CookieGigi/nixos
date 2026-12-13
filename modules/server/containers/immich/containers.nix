@@ -97,13 +97,15 @@ in {
       NoNewPrivileges=true
       DropCapability=all
       Network=immich-internal.network
-      # NO GPU device (deliberate, 2026-12-13): twice, at the ML service's
-      # first CUDA inference (buffalo_l loaded, allocation per NVML fine),
-      # the whole box progressively froze — journald, then sshd, then
-      # monitoring — with healthy CPU/RAM/IO metrics and no kernel errors.
-      # Compute-path wedge with llama's context resident; cgroup caps cannot
-      # bound it. ML runs CPU-only (capped below); revisit GPU only after a
-      # driver update and a controlled test WITHOUT llama loaded.
+      AddDevice=nvidia.com/gpu=all
+      # GPU exclusivity (2026-12-13, user decision): the two box freezes both
+      # hit at ML's first CUDA inference while llama + speaches (Whisper +
+      # Kokoro, preloaded at boot) held CUDA contexts. Every other GPU client
+      # is now off boot autostart (llama, speaches, fileflows; open-webui off
+      # too because it hard-Requires them) — ML runs as the ONLY CUDA process.
+      # If a scan still freezes in this config, the driver/GPU itself is the
+      # culprit → revert to CPU-only ML (git log this file) + nvidia driver
+      # update before any retry. AI stack returns via: systemctl start open-webui
       Volume=/persist/immich/model-cache:/cache
       Environment=IMMICH_VERSION=v3
       Environment=IMMICH_LOG_LEVEL=log
@@ -116,8 +118,8 @@ in {
       HealthStartPeriod=120s
 
       [Service]
-      # ML is CPU-only (see the GPU note above) — the 4-core/6G ceiling is what
-      # keeps a full-library ML batch survivable on this shared box.
+      # Ceilings stay even with the GPU: bound ML on either device (a CPU
+      # fallback or a driver hiccup cannot take the box down).
       CPUQuota=400%
       MemoryMax=6G
       RestartSec=5

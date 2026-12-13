@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  lib,
+  pkgs,
+  ...
+}: let
   mcpEnv = pkgs.writeText "open-webui-mcp.env" ''
     TOOL_SERVER_CONNECTIONS=${builtins.toJSON [
       {
@@ -98,4 +102,10 @@ in {
       RestartSec = 5;
     };
   };
+
+  # No boot autostart (2026-12-13): this unit hard-Requires llama + speaches,
+  # so leaving it enabled would pull the GPU stack back in at boot and break
+  # the immich-ML GPU exclusivity. Start the whole AI stack on demand:
+  #   systemctl start open-webui
+  systemd.services.open-webui.wantedBy = lib.mkForce [];
 }

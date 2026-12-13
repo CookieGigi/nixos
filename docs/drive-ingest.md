@@ -48,12 +48,15 @@ so a partially-synced mirror copy is never consumed) from
   it was attempted — at immich-ML's first CUDA inference, services died
   progressively (journald → sshd → monitoring) while every host metric
   stayed healthy; management-path nvidia-smi kept answering while compute
-  wedged. Cause: GPU driver compute-path hang, not resource exhaustion
-  (cgroup caps were live the second time and did not help). Resolution:
-  immich-ML is now **CPU-only by design** (bounded 4 cores/6G), llama owns
-  the GPU exclusively — the scan is safe to run any time, just slower
-  (hours for a full library). Revisit GPU-for-ML only after a driver
-  update + a controlled test with llama stopped (see docs/TODO.md).
+  wedged. Not resource exhaustion (cgroup caps were live the second time
+  and did not help). Resolution (user decision): **immich-ML gets the GPU
+  exclusively** — every other CUDA client is off boot autostart (llama,
+  speaches, fileflows; open-webui too, since it hard-Requires llama +
+  speaches). Before a scan: `sudo systemctl stop podman-llama speaches
+  speaches-model-download open-webui` (VRAM must show ~0 before starting).
+  The AI stack comes back with `systemctl start open-webui`. If a scan
+  still freezes even with ML as the sole CUDA process → the driver/GPU
+  itself: revert ML to CPU-only + update the nvidia driver (docs/TODO.md).
 - **jellyfin**: check its library paths — they must exist under the new
   `/media/videos` content (e.g. point a library at `/media/videos` itself
   rather than a subdir that only existed in the old tree).
