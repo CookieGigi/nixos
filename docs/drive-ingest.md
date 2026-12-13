@@ -44,11 +44,16 @@ so a partially-synced mirror copy is never consumed) from
   the next scan. After the first scan: Library → remove offline assets.
   Albums referencing old external assets may need re-adding. Thumbnails
   re-generate for the new paths (background job, one-off).
-  **Incident 2026-12-13**: the first full re-scan wedged the whole box
-  (~1 h, sshd starved) — the ML batch ran unbounded on CPU. The re-scan
-  is only safe *after* the llama VRAM caps + immich `CPUQuota`/`MemoryMax`
-  (deployed 2026-12-13); supervise with `nvidia-smi` + `uptime` while it
-  runs — load should stay sane with GPU ML doing the embeddings.
+  **Incident 2026-12-13 (×2)**: the re-scan froze the whole box both times
+  it was attempted — at immich-ML's first CUDA inference, services died
+  progressively (journald → sshd → monitoring) while every host metric
+  stayed healthy; management-path nvidia-smi kept answering while compute
+  wedged. Cause: GPU driver compute-path hang, not resource exhaustion
+  (cgroup caps were live the second time and did not help). Resolution:
+  immich-ML is now **CPU-only by design** (bounded 4 cores/6G), llama owns
+  the GPU exclusively — the scan is safe to run any time, just slower
+  (hours for a full library). Revisit GPU-for-ML only after a driver
+  update + a controlled test with llama stopped (see docs/TODO.md).
 - **jellyfin**: check its library paths — they must exist under the new
   `/media/videos` content (e.g. point a library at `/media/videos` itself
   rather than a subdir that only existed in the old tree).

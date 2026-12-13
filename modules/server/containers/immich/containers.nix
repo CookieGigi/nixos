@@ -97,7 +97,13 @@ in {
       NoNewPrivileges=true
       DropCapability=all
       Network=immich-internal.network
-      AddDevice=nvidia.com/gpu=all
+      # NO GPU device (deliberate, 2026-12-13): twice, at the ML service's
+      # first CUDA inference (buffalo_l loaded, allocation per NVML fine),
+      # the whole box progressively froze — journald, then sshd, then
+      # monitoring — with healthy CPU/RAM/IO metrics and no kernel errors.
+      # Compute-path wedge with llama's context resident; cgroup caps cannot
+      # bound it. ML runs CPU-only (capped below); revisit GPU only after a
+      # driver update and a controlled test WITHOUT llama loaded.
       Volume=/persist/immich/model-cache:/cache
       Environment=IMMICH_VERSION=v3
       Environment=IMMICH_LOG_LEVEL=log
@@ -110,8 +116,8 @@ in {
       HealthStartPeriod=120s
 
       [Service]
-      # Hard caps: an ML batch that cannot get VRAM falls back to CPU and can peg
-      # every core (2026-12-13: whole box starved for ~1h, sshd unreachable).
+      # ML is CPU-only (see the GPU note above) — the 4-core/6G ceiling is what
+      # keeps a full-library ML batch survivable on this shared box.
       CPUQuota=400%
       MemoryMax=6G
       RestartSec=5
