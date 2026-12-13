@@ -179,11 +179,24 @@
 
     export RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password
 
+    # System services have neither $HOME nor $XDG_CACHE_HOME — restic
+    # needs a cache dir for its chunk index and died on exactly this on
+    # the first live run (journal 2026-12-13 08:30, "unable to locate
+    # cache directory"). The /data hot-cache tier is persistent across
+    # boots (fast weekly re-scans), outside /persist (never lands in the
+    # backup set) and regenerable.
+    mkdir -p /data/cache/server-restic
+    export RESTIC_CACHE_DIR=/data/cache/server-restic
+
     # ── Phase 1: local repo on the HDD cold tier. First run inits the
-    # repo; a wrong password fails loudly here (snapshots errors, init
-    # finds the repo). ──
+    # repo; a wrong password fails loudly here. ──
     export RESTIC_REPOSITORY=/backup/server-restic
-    restic snapshots --quiet >/dev/null 2>&1 || restic init \
+    # `restic cat config` is the repo-exists probe: it succeeds on any
+    # valid repo, empty included. `restic snapshots` (the xps idiom)
+    # exits 1 on a valid-but-empty repo — found live when the retry
+    # after the failed first run would have re-inited the existing
+    # repo and died.
+    restic cat config >/dev/null 2>&1 || restic init \
       || die "restic init/repo check failed (local repo)"
     restic backup /persist --exclude-file ${resticExcludes} \
       || die "restic backup failed (local repo)"
@@ -218,7 +231,7 @@
     # --from-* for anything but `copy` (xps rehearsal finding), so the
     # ensure-init / forget / prune / check commands must not see it.
     export RESTIC_REPOSITORY="rclone:FILEN:90_BACKUPS/server-restic"
-    restic snapshots --quiet >/dev/null 2>&1 || restic init \
+    restic cat config >/dev/null 2>&1 || restic init \
       || die "restic init/repo check failed (cloud repo)"
 
     # restic copy takes the SOURCE password from

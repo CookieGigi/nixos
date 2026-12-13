@@ -142,6 +142,16 @@ server are all lost, the backups are unreadable by design.
 - Proxy route pre-validated from the server 2026-12-13: the exact
   `webdavProxy` command as `cookiegigi` on :1902 — up in 3 s, `HTTP 401`
   unauthenticated, `HTTP 207` PROPFIND with the sops creds, cleanly stopped.
-- Pending: first run (timer Sat 2026-12-19 06:00, or
+- First start 2026-12-13 08:30 **failed** (and proved the monitoring chain:
+  the EXIT trap recorded the failure, `homelab_backup_consecutive_failures
+  1` on the node-exporter endpoint within the same minute): system services
+  have neither `$HOME` nor `$XDG_CACHE_HOME`, so `restic backup` died with
+  "unable to locate cache directory" — the repo itself initialized fine.
+  Fixed same day: `RESTIC_CACHE_DIR=/data/cache/server-restic` (hot-cache
+  tier, persistent, outside the backup set), and the repo-exists probe
+  changed from `restic snapshots` (exits 1 on a valid-but-empty repo — the
+  retry would have re-inited and died) to `restic cat config`. Both verified
+  empirically before shipping.
+- Pending: successful first run (re-switch, then
   `sudo systemctl start server-restic-backup`) and a restore drill on one
   dataset (e.g. paperless) — record timings and snapshot IDs here.
