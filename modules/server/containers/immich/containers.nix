@@ -123,6 +123,7 @@ in {
       After=network-online.target immich-redis.service immich-database.service immich-machine-learning.service
       Requires=immich-redis.service immich-database.service
       Wants=immich-machine-learning.service
+      RequiresMountsFor=/srv/sync/80_PHOTOS /srv/sync/81_VIDEO
 
       [Container]
       Image=ghcr.io/immich-app/immich-server:v3.1.0
@@ -138,8 +139,8 @@ in {
       AddDevice=nvidia.com/gpu=all
       Volume=/persist/immich/library:/data
       Volume=/etc/localtime:/etc/localtime:ro
-      Volume=/media/pictures:/media/pictures:ro
-      Volume=/media/videos:/media/videos:ro
+      Volume=/srv/sync/80_PHOTOS:/media/pictures:ro
+      Volume=/srv/sync/81_VIDEO:/media/videos:ro
       Environment=DB_HOSTNAME=immich-database
       Environment=DB_USERNAME=postgres
       Environment=DB_DATABASE_NAME=immich

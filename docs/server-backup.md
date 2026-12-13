@@ -42,20 +42,26 @@ The backup set is `/persist` minus the excludes
 
 | Exclude | Reason |
 |---------|--------|
-| `home/cookiegigi/Sync` | the cloud mirror itself — backing it up to the cloud is circular |
 | `var/lib/llama-cpp`, `speaches/cache`, `immich/model-cache` | re-downloadable model weights |
 | `jellyfin/cache` | regenerable transcode/artwork cache |
 | `tmp` | scratch space (any path segment named `tmp`) |
 
-~123 GiB logical source (~1.17M files — the immich state dominates; first full
-run stored 66.649 GiB compressed into each repo, so ~67 GiB on the HDD and
-~67 GiB in the cloud per full set, weeklies are a few MiB): immich (library +
-postgres; the model cache is excluded), paperless, minecraft, jellyfin
-config, fileflows, bookorbit, the small service dirs, plus the sops age key
-(`/persist/var/lib/sops-nix` — the trust root, inside the backup by design;
-the repo password in Bitwarden is what makes this recoverable) and the filen
-daemon state (`~/.config/filen-cli` — the sync DB, so a restore does not
-force a full re-population of the 96 GiB mirror).
+**The `~/Sync` mirror is IN the set** (drive-first ingest decision,
+2026-12-13 — [drive-ingest.md](drive-ingest.md)): it is the drive's content,
+and the local repo is its versioned, cloud-decoupled copy — the one thing
+that survives a Filen-account compromise taking the drive, both live
+mirrors and the cloud repos together. The xps job has always included its
+mirror for the same reason.
+
+~220 GiB logical source (the app state of ~123 GiB plus the ~97 GiB mirror;
+media barely compresses — expect ~160 GiB stored per full set, weeklies a
+few MiB): immich (library + postgres; the model cache is excluded),
+paperless, minecraft, jellyfin config, fileflows, bookorbit, the small
+service dirs, plus the sops age key (`/persist/var/lib/sops-nix` — the
+trust root, inside the backup by design; the repo password in Bitwarden is
+what makes this recoverable) and the filen daemon state
+(`~/.config/filen-cli` — the sync DB, so a restore does not force a full
+re-population of the mirror).
 
 > Sizing pitfall, found live: measuring the set with `du` as an unprivileged
 > user silently skips the service-owned 700 dirs (postgres, minecraft,

@@ -1,0 +1,67 @@
+# Drive-first ingest — the Filen drive is the library
+
+The drive (see [filen.md](filen.md)) is the canonical tree; the server's
+`~/Sync` mirror is what the apps read. Anything added to the drive lands in
+the mirror within minutes, and the apps pick it up — no manual `/media`
+ingest step anymore. Wiring: [drive-ingest.nix](../modules/server/drive-ingest.nix)
++ the container mounts.
+
+## What reads what
+
+| App | Mount (`/srv/sync/*` bind view of the mirror) | In-container path (unchanged) | New content appears |
+|-----|---------------------------------------------|-------------------------------|---------------------|
+| immich external library | `~/Sync/80_PHOTOS`, `81_VIDEO` | `/media/pictures`, `/media/videos` | on library scan (enable the library's watch for near-real-time) |
+| jellyfin | `~/Sync/81_VIDEO` | `/media/videos` | on library scan |
+| bookorbit | `~/Sync/83_BOOKS` | `/books` | on app scan |
+| paperless | staged from `~/Sync/00_INBOX/paperless` | consume dir (unchanged) | ≤ 5 min (copy-job timer) |
+
+The `/srv/sync/*` paths are **read-only bind mounts** of the mirror's JD
+areas: the mirror lives under the 700 home dir, so the binds expose exactly
+those trees through root-owned parents without opening the home. Same
+inodes as `~/Sync`, so daemon writes and inotify reach the containers live.
+Nothing but the filen daemon may ever write the mirror.
+
+## The paperless staging job
+
+`paperless-drive-ingest` (5-min timer): copies settled files (mtime ≥ 5 min,
+so a partially-synced mirror copy is never consumed) from
+`~/Sync/00_INBOX/paperless` into the consume dir. Two deliberate semantics:
+
+- **Copy-only, never delete** — paperless's consume dir deletes what it
+  ingests; deleting from a synced folder would propagate to the drive.
+  The drive keeps the original; paperless keeps its archive copy.
+- **Never resurrect** — a persisted done-list
+  (`/persist/var/lib/drive-ingest/paperless-done`) records every staged
+  filename, so a consumed file is never re-staged. Rename the file in the
+  drive to ingest it again.
+
+## Post-switch notes (2026-12-13)
+
+- **immich**: the external library's *content* moved from the old
+  `/media/pictures` layout to the JD tree (`80_PHOTOS` has the reorganized
+  canonical: `DCIM/`, `drone/`, `library/`, `Marriage/`, …). Old asset
+  paths vanish → the assets show as **offline**; the new paths import on
+  the next scan. After the first scan: Library → remove offline assets.
+  Albums referencing old external assets may need re-adding. Thumbnails
+  re-generate for the new paths (background job, one-off).
+- **jellyfin**: check its library paths — they must exist under the new
+  `/media/videos` content (e.g. point a library at `/media/videos` itself
+  rather than a subdir that only existed in the old tree).
+- **bookorbit**: `/books` now shows the drive's `83_BOOKS` layout
+  (`Dev/`, `Fiction/`, loose files) — the migrated book library included.
+- **Not repointed yet** (deliberate): jellyfin `/media/music` (no music
+  area in the drive yet), paperless's archive-originals mount. Both are
+  `/media` leftovers handled by the (pending, separate) `/media`
+  retirement.
+- **Backup interaction**: the mirror now rides the server restic job
+  ([server-backup.md](server-backup.md)) — the local repo is the drive's
+  versioned, cloud-decoupled copy.
+
+## Operations
+
+```bash
+systemctl list-timers paperless-drive-ingest*   # staging cadence
+systemctl start paperless-drive-ingest          # run now
+findmnt /srv/sync/80_PHOTOS                     # bind views healthy
+journalctl -u paperless-drive-ingest -n 20       # what was staged
+```

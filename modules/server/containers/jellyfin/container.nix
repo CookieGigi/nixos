@@ -11,7 +11,7 @@
       Description = "Jellyfin media server";
       Wants = ["network-online.target"];
       After = ["network-online.target"];
-      RequiresMountsFor = "/persist/jellyfin /media/videos /media/music";
+      RequiresMountsFor = "/persist/jellyfin /srv/sync/81_VIDEO /media/music";
     };
     containerConfig = {
       image = "docker.io/jellyfin/jellyfin:latest";
@@ -22,7 +22,7 @@
       volumes = [
         "/persist/jellyfin/config:/config"
         "/persist/jellyfin/cache:/cache"
-        "/media/videos:/media/videos:ro"
+        "/srv/sync/81_VIDEO:/media/videos:ro"
         "/media/music:/media/music:ro"
       ];
       environments.TZ = "Europe/Paris";

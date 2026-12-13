@@ -9,6 +9,7 @@
     ./monitoring.nix
     ./monitoring-grafana.nix
     ./storage-layout.nix
+    ./drive-ingest.nix
     ./restic-server.nix
     ./restic-backup.nix
     ./container.nix

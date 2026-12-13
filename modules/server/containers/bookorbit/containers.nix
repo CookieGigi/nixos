@@ -41,13 +41,14 @@
       Description=BookOrbit
       After=network-online.target bookorbit-db.service
       Requires=bookorbit-db.service
+      RequiresMountsFor=/srv/sync/83_BOOKS
 
       [Container]
       Image=ghcr.io/bookorbit/bookorbit:latest
       ContainerName=bookorbit
       Network=bookorbit.network
       Volume=/persist/bookorbit/app:/data
-      Volume=/media/documents/books:/books
+      Volume=/srv/sync/83_BOOKS:/books
       EnvironmentFile=/run/secrets/bookorbit-app-env
       Environment=NODE_ENV=production
       Environment=PORT=3000
