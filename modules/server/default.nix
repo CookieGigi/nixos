@@ -21,7 +21,6 @@
     ./containers/openfoodfacts-mcp
     ./containers/open-webui
     ./containers/searxng
-    ./containers/hermes
     ./containers/signal-cli
     ./containers/blocky
     ./containers/caddy
@@ -31,7 +30,6 @@
     ./containers/home-assistant
     ./containers/paperless
     ./containers/jellyfin
-    ./containers/wger
     ./containers/minecraft
   ];
 }

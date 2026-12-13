@@ -46,7 +46,6 @@
         grafana.cookiegigi.com: 192.168.1.49
         bookorbit.cookiegigi.com: 192.168.1.49
         homeassistant.cookiegigi.com: 192.168.1.49
-        hermes.cookiegigi.com: 192.168.1.49
         openwebui.cookiegigi.com: 192.168.1.49
         paperless.cookiegigi.com: 192.168.1.49
         jellyfin.cookiegigi.com: 192.168.1.49
@@ -88,7 +87,7 @@ in {
       After=network-online.target
 
       [Container]
-      Image=ghcr.io/0xerr0r/blocky:latest
+      Image=ghcr.io/0xerr0r/blocky:v0.38.0
       Network=blocky.network
       Network=blocky-proxy.network
       ContainerName=blocky

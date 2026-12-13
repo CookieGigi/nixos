@@ -6,7 +6,7 @@
       Requires = ["caddy-network.service"];
     };
     containerConfig = {
-      image = "ghcr.io/docling-project/docling-serve-cpu:latest";
+      image = "ghcr.io/docling-project/docling-serve-cpu:v1.42.0";
       name = "docling";
       networks = ["caddy.network"];
       user = "1001";

@@ -15,7 +15,7 @@ import Quickshell.Io
 // - Metrics: one ssh round-trip per 5 s tick, consumer-gated exactly
 //   like SystemStatus — the server popup acquires on open, nothing runs
 //   while it is closed. Non-interactive ssh over the `server` alias
-//   (key-based, the same path the zsh hermes-tui alias uses) runs one
+//   (key-based) runs one
 //   bash script server-side that emits every number the dashboard
 //   shows. Nothing it reads needs root: /proc, /sys, df,
 //   `systemctl is-active` and nvidia-smi are world-readable on the box.

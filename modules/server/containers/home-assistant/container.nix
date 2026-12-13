@@ -29,7 +29,7 @@ in {
     RequiresMountsFor=/persist/home-assistant/config
 
     [Container]
-    Image=ghcr.io/home-assistant/home-assistant:stable
+    Image=ghcr.io/home-assistant/home-assistant:2026.12.2
     ContainerName=home-assistant
     Network=host
     User=403

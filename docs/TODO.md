@@ -64,7 +64,7 @@ registry, Caddy, and shared-network changes for separate maintenance windows.
 
 - [ ] Migrate BookOrbit DB and app; preserve secret env files and DB health wait.
 - [ ] Migrate Paperless DB, broker, and app; preserve secrets, health waits, and media mounts.
-- [ ] Migrate wger DB, cache, app, worker, and beat; preserve secret creation, UID/GID maps, health waits, and worker ordering.
+- [x] Migrate wger DB, cache, app, worker, and beat; preserve secret creation, UID/GID maps, health waits, and worker ordering. — moot (2026-12-13): the wger stack was removed entirely (user decision); nothing left to migrate. Live containers/data go at the next switch (manual podman rm + /persist/wger cleanup).
 
 ### 4. High-impact apps (server)
 
@@ -92,11 +92,11 @@ registry, Caddy, and shared-network changes for separate maintenance windows.
 - [ ] After deployment, check `systemctl status`, `journalctl`, health checks, network connectivity, and the user-facing endpoint before starting the next item.
 
 ## optimization: server ops
-- [ ] Pin 12 floating image tags (`latest`/`main`/`stable`) via zot mirror digests: llama, speaches, open-webui, searxng, hermes, blocky, zot, home-assistant, signal-cli, jellyfin, paperless, bookorbit
+- [x] Pin 12 floating image tags (`latest`/`main`/`stable`) via zot mirror digests: llama, speaches, open-webui, searxng, hermes, blocky, zot, home-assistant, signal-cli, jellyfin, paperless, bookorbit — done (2026-12-13), pinned directly from the upstream registries instead of a zot mirror: each pin is the exact tag whose amd64 manifest digest equals the floating tag's digest at resolution time — version tag where the registry publishes one (jellyfin 12.4, searxng 2026.12.12-24d2ed53d, signal-cli 0.100-rootless, speaches 0.8.1-cuda, docling v1.42.0, llama server-cuda-b13235, paperless 3.6.0, HA 2026.12.2, zot v2.1.24, blocky v0.38.0, bookorbit 3.12.0, postgres 18.7/15.20-alpine, pgvector 1.0.0-pg18, valkey 9.2.2-alpine), `tag@sha256` where none exists (hermes, open-webui, minecraft); hermes left the pin set the same day with its stack removal. Postgres minors move within a major only, as before.
 - [ ] Add weekly `podman image prune` timer (no pruning anywhere; old images accumulate in persisted `/var/lib/containers`)
 - [ ] zot: log level `debug` → `info`; CVE refresh 2 h → 24 h; add retention/GC policy (`modules/server/containers/zot/container.nix`)
 - [ ] Add `services.btrfs.autoScrub` (weekly) — no scrub on either btrfs fs; `@snapshots` subvol unused; docs reference missing `media-backup.nix`
-- [ ] Convert `Requires=` to `Wants=` for open-webui/hermes → llama (crash cascades); bound speaches warm-up loop with `timeout 300` instead of `TimeoutStartSec = "infinity"`
+- [ ] Convert `Requires=` to `Wants=` for open-webui → llama (crash cascades); bound speaches warm-up loop with `timeout 300` instead of `TimeoutStartSec = "infinity"` (hermes half moot — stack removed 2026-12-13)
 - [ ] Remove hardcoded GitHub IPs from `modules/server/core-server.nix:8-9` (ghcr.io now resolves to Azure Front Door — silent pull breakage incoming)
 - [ ] Remove ten one-time `chown -R` activation scripts (immich, paperless, llama, home-assistant, jellyfin, searxng, open-webui, signal-cli, bookorbit, speaches) — tmpfiles in same files already set ownership
 - [ ] blocky: `queryLog.type: none` (currently logs every DNS query → journal → Loki) — upstreams + customDNS fixed (2026-12-06): quad9 withdrew from France, `dns10.quad9.net` + both bootstrap IPs unreachable → blocky SERVFAILed everything and every container inherited the outage (minecraft first boot died NXDOMAIN on modrinth, host resolution slowed by the dead 127.0.0.1 first entry); switched to `cloudflare-dns.com` DoH + bootstrap `1.1.1.1` (verified live from the server, HTTP 200; FDN also unreachable from this network) and added `hermes.cookiegigi.com` + `openwebui.cookiegigi.com` to customDNS per this item

@@ -14,7 +14,7 @@
       After=network-online.target
 
       [Container]
-      Image=docker.io/pgvector/pgvector:pg18
+      Image=docker.io/pgvector/pgvector:1.0.0-pg18
       ContainerName=bookorbit-db
       Network=bookorbit.network
       Volume=/persist/bookorbit/postgres:/var/lib/postgresql/data
@@ -44,7 +44,7 @@
       RequiresMountsFor=/srv/sync/83_BOOKS
 
       [Container]
-      Image=ghcr.io/bookorbit/bookorbit:latest
+      Image=ghcr.io/bookorbit/bookorbit:3.12.0
       ContainerName=bookorbit
       Network=bookorbit.network
       Volume=/persist/bookorbit/app:/data

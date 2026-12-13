@@ -38,20 +38,6 @@
       reverse_proxy immich-server:2283
     }
 
-    https://wger.cookiegigi.com:8443 {
-      handle_path /static/* {
-        root * /wger/static
-        file_server
-      }
-      handle_path /media/* {
-        root * /wger/media
-        file_server
-      }
-      handle {
-        reverse_proxy wger:8000
-      }
-    }
-
     *.cookiegigi.com {
       tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
@@ -85,14 +71,6 @@
         import private_only
         import authelia
         reverse_proxy docling:5001
-      }
-    }
-
-    hermes.cookiegigi.com {
-      route {
-        import private_only
-        import authelia
-        reverse_proxy hermes:9119
       }
     }
 
@@ -169,23 +147,6 @@
         reverse_proxy jellyfin:8096
       }
     }
-
-    wger.cookiegigi.com {
-      route {
-        import private_only
-        handle_path /static/* {
-          root * /wger/static
-          file_server
-        }
-        handle_path /media/* {
-          root * /wger/media
-          file_server
-        }
-        handle {
-          reverse_proxy wger:8000
-        }
-      }
-    }
   '';
 in {
   environment.etc = {
@@ -212,7 +173,6 @@ in {
       Network=immich.network
       Network=jellyfin.network
       Network=zot.network
-      Network=wger-proxy.network
       PublishPort=192.168.1.49:80:80
       PublishPort=192.168.1.49:443:443
       PublishPort=192.168.1.49:443:443/udp
@@ -221,8 +181,6 @@ in {
       Volume=/persist/caddy/srv:/srv
       Volume=/persist/caddy/data:/data
       Volume=/persist/caddy/config:/config
-      Volume=/persist/wger/static:/wger/static:ro
-      Volume=/persist/wger/media:/wger/media:ro
       UserNS=keep-id:uid=80,gid=80
       Environment=TZ=Europe/Paris
       EnvironmentFile=/run/secrets/caddy-env

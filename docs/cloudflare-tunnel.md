@@ -3,8 +3,8 @@
 The server runs a remotely managed Cloudflare Tunnel using a SOPS-protected token.
 Its dashboard routes are not declared in this repository. Caddy has a separate
 HTTPS listener on host loopback port 8443, published only as `127.0.0.1:8443`.
-Only `auth.cookiegigi.com`, `photo.cookiegigi.com`, and `wger.cookiegigi.com`
-have routes on that listener.
+Only `auth.cookiegigi.com` and `photo.cookiegigi.com` have routes on that
+listener.
 The normal 80/443 listeners are published only on `192.168.1.49` and retain
 their private-network policy for LAN use. SSH is allowed through the host
 firewall only from `192.168.1.0/24` and loopback, not public IPv6 addresses.
@@ -18,15 +18,12 @@ the Cloudflare Tunnel dashboard:
 | --- | --- | --- |
 | `auth.cookiegigi.com` | `https://127.0.0.1:8443` | `auth.cookiegigi.com` |
 | `photo.cookiegigi.com` | `https://127.0.0.1:8443` | `photo.cookiegigi.com` |
-| `wger.cookiegigi.com` | `https://127.0.0.1:8443` | `wger.cookiegigi.com` |
 
 Keep TLS certificate verification enabled (do not enable `noTLSVerify`). Caddy
-obtains certificates with Cloudflare DNS-01; wait for all three certificates
+obtains certificates with Cloudflare DNS-01; wait for both certificates
 to be available before cutting over. Set the TLS origin server name for each
 route so certificate verification works even though the service URL uses a
 loopback IP.
-Set the wger hostname only after changing its initial `adminadmin` password.
-Registration stays disabled; wger uses its own login without a second auth gate.
 
 Remove any previous tunnel hostname or wildcard routes to the regular Caddy
 listener (`:80` or `:443`), including routes using the internal domain names as
@@ -38,8 +35,7 @@ Restrict dashboard access and rotate the tunnel token if it is compromised.
 Do not put a generic Cloudflare Access login in front of these hostnames without
 testing OIDC callbacks, discovery, application APIs and mobile clients. Authelia
 already requires two factors for the configured OIDC clients; Immich still
-permits local password login as a recovery path. wger's native password is its
-only login gate: use a unique strong password. Use Cloudflare WAF/rate limits
+permits local password login as a recovery path. Use Cloudflare WAF/rate limits
 suited to the application traffic and review Cloudflare account MFA and audit
 logs. Avoid forwarding authentication/identity headers from untrusted clients
 to backends.
@@ -48,13 +44,10 @@ to backends.
 
 - From the server, request each origin with its corresponding SNI and Host, e.g.
   `curl --resolve auth.cookiegigi.com:8443:127.0.0.1 https://auth.cookiegigi.com:8443/`.
-- Check wger's origin with
-  `curl --resolve wger.cookiegigi.com:8443:127.0.0.1 https://wger.cookiegigi.com:8443/`
-  and its `/static/` assets; confirm the wger login works from outside the LAN.
 - Request an unlisted hostname on 8443 and confirm it receives no application
   response: `curl --resolve blocky.cookiegigi.com:8443:127.0.0.1 https://blocky.cookiegigi.com:8443/`.
   TLS may reject the hostname before Caddy returns an HTTP response.
-- From outside the LAN, verify only the three intended public hostnames resolve to
+- From outside the LAN, verify only the two intended public hostnames resolve to
   the tunnel and serve their respective applications; verify all other service
   hosts are inaccessible from the tunnel. Check web and mobile OIDC login, local
   Immich login, and certificate verification. Keep router port forwarding and
@@ -69,22 +62,20 @@ can connect to loopback, and LAN clients can still access the normal listeners.
   it through the separate `immich` network; its database and ML network remain
   separate from the proxy. The server and ML containers drop Linux capabilities
   and disallow privilege gains, retaining their existing GPU access.
-- Signal's unauthenticated HTTP API is on a dedicated bridge shared only with
-  Hermes, with no published host port. Internet egress remains enabled for
+- Signal's unauthenticated HTTP API is on a dedicated bridge with no published
+  host port. Internet egress remains enabled for
   messaging. Both Immich bridges and the Signal bridge explicitly set
   `isolate=true` to block traffic between them. In Podman 5 this applies only
   when both bridges opt in; it does not block access to other, non-isolated
   bridges or act as an outbound destination allowlist.
-- Hermes configuration seeding runs as UID/GID 409 with no supplementary groups
-  and no new privileges, rather than processing container-writable files as root.
 - Rotating the SOPS tunnel token restarts `cloudflared.service` so its systemd
   credential is refreshed. Quadlet services still need explicit restarts.
 - Immich password login is intentionally retained. Public photo access is **not
   MFA-only**; use strong unique passwords and review sessions and API keys.
 
 After an approved rebuild, reload systemd and restart `caddy.service`,
-`immich-server.service`, `immich-machine-learning.service`, `signal-cli.service`,
-and `hermes.service` in a maintenance window. Quadlet configuration changes must
+`immich-server.service`, `immich-machine-learning.service`, and
+`signal-cli.service` in a maintenance window. Quadlet configuration changes must
 recreate the running containers to take effect. Keep an existing LAN SSH session
 open and confirm a second key-authenticated session works before disconnecting.
 Check Immich uploads, mobile login, SSO, GPU jobs, and Signal send/receive.
@@ -106,8 +97,9 @@ direct access to the server's public addresses, not just Cloudflare hostnames.
   Caddy is pinned to the digest recorded by the authenticated custom-image push.
   Loopback publication alone is not protection against local users or
   host-network containers.
-- Several images use mutable tags. Establish reviewed, digest-pinned updates;
-  pinning without regular security updates is not sufficient.
+- All container images are exactly pinned (version tags, or `tag@sha256` digests
+  where the registry publishes no version tag). Pins without regular security
+  updates are not sufficient: review and bump them deliberately.
 - Other internal applications still share the general proxy network. Host-network
   Home Assistant can reach loopback services. Further isolation and backend
   authentication are needed for stronger protection against a compromised app.
@@ -123,20 +115,20 @@ must account for that HTTPS path before isolating the remaining networks.
 
 Existing networks are NOT updated by Quadlet's `network create --ignore`.
 After an approved rebuild, use a maintenance window to recreate only these
-three networks. This interrupts photo services, Signal, Hermes, and Caddy.
+three networks. This interrupts photo services, Signal, and Caddy.
 Record the current network configuration first. Do not use `--force`, network
 pruning, or volume removal; if removal reports an attached container, investigate
 that consumer rather than forcing deletion.
 
 ```bash
 sudo podman network inspect immich immich-internal signal-cli
-sudo systemctl stop caddy.service hermes.service signal-cli.service immich-server.service immich-machine-learning.service immich-database.service immich-redis.service
+sudo systemctl stop caddy.service signal-cli.service immich-server.service immich-machine-learning.service immich-database.service immich-redis.service
 sudo systemctl stop immich-network.service immich-internal-network.service signal-cli-network.service
 sudo podman network rm immich immich-internal signal-cli
 sudo systemctl daemon-reload
 sudo systemctl start immich-network.service immich-internal-network.service signal-cli-network.service
 sudo podman network inspect immich immich-internal signal-cli
-sudo systemctl start immich-database.service immich-redis.service immich-machine-learning.service immich-server.service signal-cli.service hermes.service caddy.service
+sudo systemctl start immich-database.service immich-redis.service immich-machine-learning.service immich-server.service signal-cli.service caddy.service
 ```
 
 If stopping the network units already removed their networks, skip removing those
@@ -155,7 +147,7 @@ fetch("http://" + process.argv[1] + ":8080/api/v1/check", {signal: AbortSignal.t
 ```
 
 Any HTTP response means isolation failed. A timeout is consistent with isolation
-only after confirming Signal is healthy and Hermes can still reach it. A refused
+only after confirming Signal is healthy. A refused
 connection or missing Node executable is inconclusive. Verify Signal send/receive,
 Immich local login and SSO, uploads, ML processing, and external Caddy access.
 Repeat the isolation test after a firewall reload and reboot to check persistence.

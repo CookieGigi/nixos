@@ -12,7 +12,7 @@
       RequiresMountsFor=/persist/paperless/postgres
 
       [Container]
-      Image=docker.io/library/postgres:18
+      Image=docker.io/library/postgres:18.7
       ContainerName=paperless-db
       Network=paperless.network
       User=405
@@ -46,7 +46,7 @@
       RequiresMountsFor=/persist/paperless/broker
 
       [Container]
-      Image=docker.io/valkey/valkey:9-alpine
+      Image=docker.io/valkey/valkey:9.2.2-alpine
       ContainerName=paperless-broker
       Network=paperless.network
       User=406
@@ -76,7 +76,7 @@
       RequiresMountsFor=/persist/paperless /media/documents/archive /media/documents/inbox
 
       [Container]
-      Image=ghcr.io/paperless-ngx/paperless-ngx:latest
+      Image=ghcr.io/paperless-ngx/paperless-ngx:3.6.0
       ContainerName=paperless
       Network=paperless.network
       Network=caddy.network

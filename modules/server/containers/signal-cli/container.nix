@@ -14,7 +14,7 @@
       RequiresMountsFor = "/persist/signal-cli";
     };
     containerConfig = {
-      image = "docker.io/bbernhard/signal-cli-rest-api:rootless-latest";
+      image = "docker.io/bbernhard/signal-cli-rest-api:0.100-rootless";
       name = "signal-cli";
       networks = ["signal-cli.network"];
       user = "410";

@@ -40,7 +40,7 @@
       RequiresMountsFor = "/persist/speaches";
     };
     containerConfig = {
-      image = "ghcr.io/speaches-ai/speaches:latest-cuda";
+      image = "ghcr.io/speaches-ai/speaches:0.8.1-cuda";
       name = "speaches";
       networks = ["caddy.network"];
       volumes = ["/persist/speaches/cache:/models"];

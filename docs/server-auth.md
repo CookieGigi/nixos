@@ -29,7 +29,7 @@ upstream proxy or router that source-NATs Internet requests can conceal their
 origin from Caddy; the application matcher is not a replacement for perimeter
 firewall policy. Never route a public tunnel to the normal Caddy listeners: it
 can appear as a private source. The dedicated tunnel listener permits only
-Authelia, Immich, and wger (see [Cloudflare Tunnel](cloudflare-tunnel.md)).
+Authelia and Immich (see [Cloudflare Tunnel](cloudflare-tunnel.md)).
 Other routes still require split DNS and LAN/VPN connectivity.
 
 Authelia has an internal network shared only with Caddy and no published port.

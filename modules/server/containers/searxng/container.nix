@@ -43,7 +43,7 @@ in {
       RequiresMountsFor = "/persist/searxng";
     };
     containerConfig = {
-      image = "docker.io/searxng/searxng:latest";
+      image = "docker.io/searxng/searxng:2026.12.12-24d2ed53d";
       name = "searxng";
       networks = ["caddy.network"];
       user = "412";

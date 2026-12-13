@@ -48,7 +48,7 @@ in {
       RequiresMountsFor = "/persist/open-webui";
     };
     containerConfig = {
-      image = "ghcr.io/open-webui/open-webui:main";
+      image = "ghcr.io/open-webui/open-webui:main@sha256:e395a16445712837b23b3ac3a23b9c02040a06b0db9fb6a5b95e68893ee5ee6c";
       name = "open-webui";
       networks = ["caddy.network"];
       addHosts = ["auth.cookiegigi.com:192.168.1.49"];

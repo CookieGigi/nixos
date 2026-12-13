@@ -76,7 +76,7 @@ in {
 
   # Bind container port to localhost only — Caddy is the sole ingress.
   virtualisation.oci-containers.containers.llama = {
-    image = "ghcr.io/ggml-org/llama.cpp:server-cuda";
+    image = "ghcr.io/ggml-org/llama.cpp:server-cuda-b13235";
     # No boot autostart (2026-12-13, user decision): immich-ML gets the GPU
     # exclusively — both box freezes happened at ML's first CUDA inference
     # with llama's context resident. The whole AI stack (open-webui pulls

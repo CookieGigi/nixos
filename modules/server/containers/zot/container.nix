@@ -95,7 +95,7 @@ in {
       After=network-online.target
 
       [Container]
-      Image=ghcr.io/project-zot/zot:latest
+      Image=ghcr.io/project-zot/zot:v2.1.24
       ContainerName=zot
       Network=zot.network
       # Keep bootstrap and pull-through mirrors local; Caddy uses zot.network.

@@ -47,10 +47,13 @@ sudo systemctl restart caddy.service
 sudo systemctl --no-pager --full status zot.service caddy.service
 ```
 
-Zot's rootful `keep-id:uid=50,gid=50` maps host root to container UID/GID 50.
-The htpasswd runtime secret therefore remains root-owned with mode `0400` and is
-mounted read-only. Do not change its owner to host UID 50 without changing the
-namespace mapping. No credential is embedded in the Nix store. Rotating the SOPS
+Zot's rootful `keep-id:uid=50,gid=50` maps the host `zot` user (UID/GID 50) into
+the container 1:1. The htpasswd runtime secret is therefore zot-owned with mode
+`0400` and mounted read-only. (Before the 2026-12-13 nixpkgs/podman bump,
+rootful keep-id instead mapped the process to host root, leaving the secret and
+the whole registry tree root-owned; the registry data under
+`/persist/zot/registry` was chowned back to `50:50` in the same update.) No
+credential is embedded in the Nix store. Rotating the SOPS
 entry requires an explicit Zot restart to refresh its bind mount; Quadlet units
 do not use SOPS `restartUnits` here.
 

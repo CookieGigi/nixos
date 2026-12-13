@@ -14,7 +14,7 @@
       RequiresMountsFor = "/persist/jellyfin /srv/sync/81_VIDEO /media/music";
     };
     containerConfig = {
-      image = "docker.io/jellyfin/jellyfin:latest";
+      image = "docker.io/jellyfin/jellyfin:12.4";
       name = "jellyfin";
       networks = ["jellyfin.network"];
       user = "407";
