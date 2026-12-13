@@ -87,14 +87,14 @@ in {
     cmd = [
       "--models-preset"
       "/models/preset.ini"
-      # Router caps (2026-12-13 incident): preset autoload leaves a model resident
-      # in VRAM; without a margin, immich-ML's CUDA batch cannot allocate and
-      # silently falls back to CPU, wedging the whole box. Keep one model loaded
-      # at most and always leave 2 GiB free for other CUDA users.
+      # Router cap (2026-12-13 incident): with the default of 4 resident
+      # models, llama can fill the VRAM and immich-ML's CUDA batch silently
+      # falls back to CPU, wedging the box. One resident model leaves ~6G
+      # for other CUDA users. NOTE: --models-memory-margin would be the
+      # stronger form, but image b10156 rejects it ("invalid argument") —
+      # re-add on the next llama.cpp image bump.
       "--models-max"
       "1"
-      "--models-memory-margin"
-      "2048"
       "--host"
       "0.0.0.0"
       "--port"
