@@ -29,6 +29,13 @@
   # journald's default (10% of /persist ≈ 95G) is far too generous here.
   services.journald.settings.Journal.SystemMaxUse = "2G";
 
+  # Compressed RAM swap as the OOM safety net: this host has no disk swap,
+  # and local CUDA source builds (ollama-cuda on nixpkgs bumps) can spike
+  # tens of GB. Without swap the kernel OOM-killer can livelock the whole
+  # box instead of killing a single build — it hard-froze the system twice
+  # on 2026-12-13. zram absorbs the spike and keeps the OOM kill surgical.
+  zramSwap.enable = true;
+
   # Optimus PRIME offload. Bus IDs, the offload setup + `nvidia-offload`
   # command and the open kernel module all come from nixos-hardware
   # (dell-xps-15-9530-nvidia); modesetting defaults to true on driver >= 535.

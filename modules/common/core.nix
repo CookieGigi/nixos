@@ -24,6 +24,12 @@
     settings = {
       auto-optimise-store = true;
       experimental-features = ["nix-command" "flakes"];
+      # Cap intra-derivation parallelism. CUDA source builds (ollama-cuda,
+      # which never lands on cache.nixos.org) spawn one `cicc` device
+      # compiler per parallel job; with the default (all 20 threads) the
+      # 2026-12-13 flake bump exhausted all 32G of RAM and hard-froze the
+      # machine twice mid-`nixos-rebuild` (no swap, journald starved).
+      cores = 4;
       trusted-users = ["root" "@wheel"];
       # The pinned devenv input (github:cachix/devenv) builds against cachix's
       # own nixpkgs fork (github:cachix/devenv-nixpkgs) and bundles the cachix
@@ -33,10 +39,18 @@
       substituters = [
         "https://devenv.cachix.org"
         "https://cachix.cachix.org"
+        # CUDA-enabled packages (ollama-cuda, torch, …) are unfree, so Hydra
+        # never builds them and cache.nixos.org never has them. This is the
+        # nixpkgs CUDA maintainers' community cache (successor of
+        # cuda-maintainers.cachix.org since Nov 2025). Hits depend on their
+        # build set matching our pinned nixpkgs rev — misses just build
+        # locally, so it costs nothing to try.
+        "https://cache.nixos-cuda.org"
       ];
       trusted-public-keys = [
         "devenv.cachix.org-1:w1cLUi8dv3hnoSPGAuibQv+f9TZLr6cv/Hm9XgU50cw="
         "cachix.cachix.org-1:eWNHQldwUO7G2VkjpnjDbWwy4KQ/HNxht7H4SSoMckM="
+        "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
       ];
     };
   };
