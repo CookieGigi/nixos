@@ -139,6 +139,9 @@ server are all lost, the backups are unreadable by design.
 - Switched live 2026-12-13 08:21: sops deployed
   `server-restic-repo-password` / `filen-webdav-user` / `filen-webdav-pass`,
   the timer is armed (next elapse Sat 06:00) and the proxy unit is in place.
-- Pending: first manual run (`sudo systemctl start server-restic-backup`) and
-  a restore drill on one dataset (e.g. paperless) — record timings and
-  snapshot IDs here.
+- Proxy route pre-validated from the server 2026-12-13: the exact
+  `webdavProxy` command as `cookiegigi` on :1902 — up in 3 s, `HTTP 401`
+  unauthenticated, `HTTP 207` PROPFIND with the sops creds, cleanly stopped.
+- Pending: first run (timer Sat 2026-12-19 06:00, or
+  `sudo systemctl start server-restic-backup`) and a restore drill on one
+  dataset (e.g. paperless) — record timings and snapshot IDs here.
