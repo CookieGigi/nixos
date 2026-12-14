@@ -353,6 +353,7 @@
     # content-addressed / re-downloadable bulk
     .cache/uv
     .cache/opencode
+    .cache/pnpm
     **/node_modules
     **/.venv
     **/target
@@ -360,10 +361,9 @@
     # game libraries — reinstallable; saves live in ~/Sync/82_GAMES
     .local/share/Steam
     Games/Heroic
-    # stores with better copies elsewhere: mail tars in 85_MAIL, the
-    # pnpm archive, regenerable container blobs
+    # stores with better copies elsewhere: mail tars in 85_MAIL,
+    # regenerable container blobs
     .local/share/mail-backup
-    Projects/.pnpm-store
     Projects/homelab/nixos/images/.storage
     **/.Trash-*
   '';

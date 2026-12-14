@@ -9,6 +9,7 @@
     ./quickshell
     ./lazygit.nix
     ./nix-direnv.nix
+    ./pnpm.nix
     ./tidal.nix
     ./yazi
     ./yazi/openers.nix

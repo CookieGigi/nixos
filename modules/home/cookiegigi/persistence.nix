@@ -21,9 +21,10 @@ _: {
       ".steam"
       "Games/Steam"
       # dev caches that are expensive to rebuild (uv package archive,
-      # opencode runtime-downloaded packages)
+      # opencode runtime-downloaded packages, pnpm content store)
       ".cache/uv"
       ".cache/opencode"
+      ".cache/pnpm"
       # uv Python toolchains and state
       ".local/share/uv"
       # Stardew Valley (saves, SMAPI logs/config)

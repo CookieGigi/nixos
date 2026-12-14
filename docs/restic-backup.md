@@ -47,9 +47,10 @@ client-side repo password. Filen already requires the account itself.
 ## Excludes (`restic-excludes` in `programs/backup.nix`)
 
 Regenerable bulk that would bloat every snapshot: `.cache/uv`,
-`.cache/opencode`, `**/node_modules|\.venv|target|\.direnv`, Steam +
+`.cache/opencode`, `.cache/pnpm` (pnpm's content store),
+`**/node_modules|\.venv|target|\.direnv`, Steam +
 Heroic game libraries (saves live in `~/Sync/82_GAMES`), the mbsync
-staging Maildir (the 85_MAIL tars are the copy), `Projects/.pnpm-store`,
+staging Maildir (the 85_MAIL tars are the copy),
 homelab `images/.storage` (regenerable container blobs), `**/.Trash-*`.
 ~120 GiB effective source out of 190 GiB on disk.
 
