@@ -16,7 +16,7 @@
 | `~/.config/opencode/package.json` | Plugin manifest (managed by `opencode plugin`) | No (regenerated at runtime from `plugin` in `opencode.json`) |
 | `~/.local/share/opencode/` | Auth tokens (`auth.json`), SQLite DB, session snapshots, logs | Yes |
 | `~/.local/state/opencode/` | Model preferences (`model.json`) | Yes |
-| `~/.cache/opencode/` | Cache, downloaded binaries, logs | No (rebuildable) |
+| `~/.cache/opencode/` | Runtime-downloaded npm plugins, LSP binaries, models.json | Yes (deliberate, via `persistence.nix` keep-list — wiping it re-downloads ~600 MB every boot) |
 
 Current persistence is declared in `modules/home/cookiegigi/programs/opencode/default.nix`:
 
@@ -176,9 +176,22 @@ OpenCode supports custom user commands stored as Markdown files:
 ## LSP & MCP
 
 - **LSP** servers are declared under the `lsp` key in `opencode.json`.
-- **MCP** servers are declared under `mcpServers`.
+- **MCP** servers are declared under the `mcp` key (local servers as `command` arg vectors, remote ones as `url`).
 
-Both can reference Nix store paths via interpolation in the Nix expression, ensuring the required binaries (e.g. `gopls`, `typescript-language-server`) are available without relying on a manual `$PATH`.
+Both can reference Nix store paths via interpolation in the Nix expression, ensuring the required binaries (e.g. `nil`) are available without relying on a manual `$PATH`.
+
+**Plugins are pinned** to exact npm versions in `config.nix` (`name@version` — opencode downloads them once into the persisted `~/.cache/opencode`). The `context7` MCP is a remote SaaS endpoint with nothing to pin.
+
+### Vendored MCP server: `duckduckgo-mcp-server`
+
+`mcp.duckduckgo` does **not** run `npx -y` at session start. The server is built into the Nix store from the published npm tarball (`modules/home/cookiegigi/programs/opencode/duckduckgo-mcp-server/`), so opencode spawns it offline and no `nodejs` is needed on the user's PATH — the package wraps its own node interpreter. It is also a `home.packages` entry: `opencode.json` references it only as text, so the profile entry is its GC root.
+
+The npm tarball ships no lockfile, so a generated `package-lock.json` is vendored beside the derivation. To bump the version:
+
+1. Update `version` and the tarball `hash` in `default.nix`.
+2. Unpack the new tarball and regenerate the vendored lock: `npm install --package-lock-only`, commit the new `package-lock.json`.
+3. Update `npmDepsHash`: `nix build nixpkgs#prefetch-npm-deps` then `prefetch-npm-deps package-lock.json`.
+4. Test with an MCP handshake: `initialize` + `tools/list` JSON-RPC lines piped into the built `bin/duckduckgo-mcp-server`.
 
 ---
 

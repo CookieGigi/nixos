@@ -1,4 +1,10 @@
-{pkgs, ...}: {
+{pkgs, ...}: let
+  # Vendored from the published npm tarball so the MCP server runs offline
+  # (no `npx -y` fetch at session start, no nodejs on the user PATH).
+  duckduckgo-mcp = pkgs.callPackage ./duckduckgo-mcp-server {};
+in {
+  inherit duckduckgo-mcp;
+
   config = {
     model = "opencode-go/kimi-k2.6";
     small_model = "opencode-go/deepseek-v4-flash";
@@ -25,7 +31,7 @@
     mcp = {
       duckduckgo = {
         type = "local";
-        command = ["npx" "-y" "duckduckgo-mcp-server"];
+        command = ["${duckduckgo-mcp}/bin/duckduckgo-mcp-server"];
         enabled = true;
       };
       context7 = {
@@ -40,8 +46,8 @@
     };
 
     plugin = [
-      "@tarquinen/opencode-dcp@latest"
-      "cc-safety-net"
+      "@tarquinen/opencode-dcp@3.2.2"
+      "cc-safety-net@2.9.6"
     ];
 
     username = "cookiegigi";

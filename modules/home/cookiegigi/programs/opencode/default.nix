@@ -24,8 +24,10 @@
 in {
   home.packages = [
     pkgs.opencode
-    pkgs.nodejs
     pkgs.nil
+    # GC root for the vendored MCP server: opencode.json references it only as
+    # text, so without a profile entry a GC would collect it.
+    baseConfig.duckduckgo-mcp
   ];
 
   xdg.configFile =
