@@ -14,10 +14,15 @@
     if onServer
     then "sudo systemctl ${cmd}"
     else "ssh -t server sudo systemctl ${cmd}";
-  gpuRead = cmd:
-    if onServer
-    then "systemctl ${cmd}"
-    else "ssh server systemctl ${cmd}";
+  # Labeled status — bare `systemctl is-active` prints two unlabeled
+  # words in unit order, which reads as nonsense. Also shows the CUDA
+  # residents so the "GPU actually free" question is answered directly.
+  # removeSuffix: the indented string keeps its trailing newline, which
+  # would embed a real newline in the alias value (ugly .zshrc, and
+  # `gpu-status | grep …` would re-parse into a broken pipeline).
+  gpuStatus = lib.removeSuffix "\n" ''
+    for u in ai-stack.target immich-machine-learning.service; do printf "%-32s %s\n" "$u" "$(systemctl is-active "$u")"; done; apps=$(nvidia-smi --query-compute-apps=pid,process_name --format=csv,noheader 2>/dev/null); echo "cuda residents: ''${apps:-none}"
+  '';
 in {
   programs.zsh = {
     enable = true;
@@ -52,7 +57,10 @@ in {
       # immich-ML (restored within ~1 min, or start it yourself).
       "gpu-ai" = gpu "start ai-stack";
       "gpu-immich" = gpu "stop ai-stack";
-      "gpu-status" = gpuRead "is-active ai-stack.target immich-machine-learning.service";
+      "gpu-status" =
+        if onServer
+        then gpuStatus
+        else "ssh server ${lib.escapeShellArg gpuStatus}";
     };
 
     # ── Oh-My-Zsh ────────────────────────────────────────────────
