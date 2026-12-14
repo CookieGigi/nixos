@@ -30,6 +30,16 @@
       # 2026-12-13 flake bump exhausted all 32G of RAM and hard-froze the
       # machine twice mid-`nixos-rebuild` (no swap, journald starved).
       cores = 4;
+      # Emergency brake against a full store filesystem: during builds, when
+      # free space drops below min-free Nix garbage-collects all unreachable
+      # paths and then continues, so an unattended rebuild survives a filling
+      # disk instead of dying with ENOSPC (rooted paths — live generations,
+      # running services — are never touched). max-free is deliberately left
+      # at the nix 2.35 default (infinity = free everything dead); older nix
+      # defaulted it to 1G, which would silently disable this trigger —
+      # re-check on major nix bumps. /nix shares the BTRFS pool with /persist
+      # (and /data on the server), so this brakes on any subvolume's growth.
+      min-free = "10G";
       trusted-users = ["root" "@wheel"];
       # The pinned devenv input (github:cachix/devenv) builds against cachix's
       # own nixpkgs fork (github:cachix/devenv-nixpkgs) and bundles the cachix
