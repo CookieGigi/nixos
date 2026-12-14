@@ -78,10 +78,10 @@ in {
   virtualisation.oci-containers.containers.llama = {
     image = "ghcr.io/ggml-org/llama.cpp:server-cuda-b13235";
     # No boot autostart (2026-12-13, user decision): immich-ML gets the GPU
-    # exclusively — both box freezes happened at ML's first CUDA inference
-    # with llama's context resident. The whole AI stack (open-webui pulls
-    # llama + speaches via Requires) is start-on-demand:
-    #   systemctl start open-webui
+    # at boot — both box freezes happened at ML's first CUDA inference with
+    # llama's context resident. The whole AI stack takes the GPU over on
+    # demand via the ownership switch (modules/server/ai-stack.nix):
+    #   systemctl start ai-stack
     autoStart = false;
     ports = ["127.0.0.1:8080:8080"];
     volumes = [

@@ -6,6 +6,7 @@
     ./security.nix
     ./cloudflared.nix
     ./nvidia.nix
+    ./ai-stack.nix
     ./monitoring.nix
     ./monitoring-grafana.nix
     ./storage-layout.nix

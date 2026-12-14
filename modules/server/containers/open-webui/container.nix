@@ -105,7 +105,8 @@ in {
 
   # No boot autostart (2026-12-13): this unit hard-Requires llama + speaches,
   # so leaving it enabled would pull the GPU stack back in at boot and break
-  # the immich-ML GPU exclusivity. Start the whole AI stack on demand:
-  #   systemctl start open-webui
+  # the immich-ML GPU exclusivity. The whole AI stack takes the GPU over on
+  # demand via the ownership switch (modules/server/ai-stack.nix):
+  #   systemctl start ai-stack
   systemd.services.open-webui.wantedBy = lib.mkForce [];
 }

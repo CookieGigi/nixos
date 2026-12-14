@@ -87,7 +87,16 @@ in {
     "containers/systemd/immich-machine-learning.container".text = ''
       [Unit]
       Description=Immich Machine Learning
-      After=network-online.target
+      After=network-online.target ai-stack.target
+      # Enforced GPU exclusivity (2026-12-14): Conflicts makes ML and the
+      # AI stack mutually exclusive at the systemd level — starting either
+      # one stops the other before any CUDA initialization. This is the
+      # exact freeze trigger from 2026-12-13 (both box freezes hit at ML's
+      # first CUDA inference with llama's context resident) made
+      # impossible; see modules/server/ai-stack.nix for the switch and the
+      # immich-ml-restore timer that brings ML back when the stack goes
+      # down.
+      Conflicts=ai-stack.target
 
       [Container]
       Image=ghcr.io/immich-app/immich-machine-learning:v3.1.0-cuda
@@ -98,14 +107,15 @@ in {
       DropCapability=all
       Network=immich-internal.network
       AddDevice=nvidia.com/gpu=all
-      # GPU exclusivity (2026-12-13, user decision): the two box freezes both
-      # hit at ML's first CUDA inference while llama + speaches (Whisper +
-      # Kokoro, preloaded at boot) held CUDA contexts. Every other GPU client
-      # is now off boot autostart (llama, speaches; open-webui off
-      # too because it hard-Requires them) — ML runs as the ONLY CUDA process.
-      # If a scan still freezes in this config, the driver/GPU itself is the
-      # culprit → revert to CPU-only ML (git log this file) + nvidia driver
-      # update before any retry. AI stack returns via: systemctl start open-webui
+      # GPU exclusivity (2026-12-13, user decision; enforced by systemd
+      # 2026-12-14): the two box freezes both hit at ML's first CUDA
+      # inference while llama + speaches (Whisper + Kokoro) held CUDA
+      # contexts. ML is the boot-time sole CUDA process; the AI stack
+      # takes over the GPU through the ownership switch, which stops this
+      # unit first (Conflicts above): systemctl start ai-stack
+      # If a scan still freezes in this config, the driver/GPU itself is
+      # the culprit → revert to CPU-only ML (git log this file) + nvidia
+      # driver update before any retry.
       Volume=/persist/immich/model-cache:/cache
       Environment=IMMICH_VERSION=v3
       Environment=IMMICH_LOG_LEVEL=log

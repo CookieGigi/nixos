@@ -52,13 +52,21 @@ so a partially-synced mirror copy is never consumed) from
   and did not help). Resolution (user decision): **immich-ML gets the GPU
   exclusively** — every other CUDA client is off boot autostart (llama,
   speaches; open-webui too, since it hard-Requires llama +
-  speaches). Before a scan: `sudo systemctl stop podman-llama speaches
-  speaches-model-download open-webui` (VRAM must show ~0 before starting).
-  The AI stack comes back with `systemctl start open-webui`.
+  speaches).
   **Outcome (2026-12-13 14:30)**: with ML the sole CUDA process, the full
   re-scan + ML/thumbnail batch completed cleanly on GPU (~10 min, VRAM
   peak 9.1G, zero watchdog gaps) — multi-process CUDA contention was the
   freeze trigger; the exclusivity design is the keeper.
+  **Enforced 2026-12-14** (`modules/server/ai-stack.nix`): the
+  exclusivity is now a systemd invariant instead of operator discipline
+  — `ai-stack.target` and immich-ML `Conflicts` each other, so ML and
+  any other CUDA client can never be resident at once. The AI stack
+  takes the GPU over on demand: `sudo systemctl start ai-stack` (ML
+  stops first). `sudo systemctl stop ai-stack` tears the stack down and
+  `immich-ml-restore.timer` restores ML within a minute, gated on the
+  GPU actually being idle (`nvidia-smi` compute-apps check — the
+  automated successor of the "VRAM must show ~0" rule). Boot default and
+  reboot both return to immich-ML.
 - **jellyfin**: check its library paths — they must exist under the new
   `/media/videos` content (e.g. point a library at `/media/videos` itself
   rather than a subdir that only existed in the old tree).

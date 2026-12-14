@@ -1,5 +1,31 @@
 # Changelog
 
+## 2026-12-14 — server: AI stack re-enabled behind a GPU-ownership switch
+
+The AI stack (llama + speaches + open-webui) stays off boot autostart —
+immich-ML keeps the GPU at boot — but the 2026-12-13 manual exclusivity
+procedure is now a single systemd-enforced switch
+(`modules/server/ai-stack.nix`) instead of operator discipline:
+
+- `sudo systemctl start ai-stack` — new target: stops immich-ML
+  (`Conflicts` + `After`, so ML fully exits before any member initializes
+  CUDA) and starts the whole stack.
+- `sudo systemctl stop ai-stack` — tears the stack down (`PartOf`) and
+  `immich-ml-restore.timer` restores immich-ML within a minute, gated on
+  the GPU actually being idle (`nvidia-smi` compute-apps check, the
+  automated successor of the "VRAM must show ~0" rule). Mask
+  `immich-machine-learning` to keep ML off.
+- immich-ML's quadlet unit gains `Conflicts=ai-stack.target` — the two
+  GPU owners can never be resident at once, which is the exact freeze
+  trigger from 2026-12-13. `systemctl start open-webui` keeps working as
+  before (it still hard-Requires llama + speaches).
+- Boot default unchanged (immich-ML owns the GPU; runtime switch only,
+  a reboot returns to ML). One-line flip documented in the module for an
+  AI-stack-at-boot default instead.
+
+Resource ceilings, image pins and cgroup caps are untouched — the change
+is orchestration only. Not yet deployed (pending `make server-switch`).
+
 ## 2026-12-13 — server: full service update (gen 282 → 284)
 
 Update-all-services run on `hosts/server`: flake inputs bumped, every container
