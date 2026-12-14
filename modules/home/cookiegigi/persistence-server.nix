@@ -5,7 +5,6 @@ _: {
       "nixos"
       "projects"
       ".opencode"
-      ".config/opencode"
       # Filen two-way sync mirror (live data, ~95G; programs/filen-sync.nix)
       "Sync"
       # Filen CLI credentials, session + sync DB (programs/filen-sync.nix)

@@ -12,8 +12,8 @@
 
 | Path | Purpose | Persistence Required |
 |------|---------|----------------------|
-| `~/.config/opencode/opencode.json` | **Main configuration file** (agents, providers, themes, LSP, MCP, shell, etc.) | Yes |
-| `~/.config/opencode/package.json` | Plugin manifest (managed by `opencode plugin`) | Yes |
+| `~/.config/opencode/opencode.json` | **Main configuration file** (agents, providers, themes, LSP, MCP, shell, etc.) | No (HM store symlink, rebuilt on activation) |
+| `~/.config/opencode/package.json` | Plugin manifest (managed by `opencode plugin`) | No (regenerated at runtime from `plugin` in `opencode.json`) |
 | `~/.local/share/opencode/` | Auth tokens (`auth.json`), SQLite DB, session snapshots, logs | Yes |
 | `~/.local/state/opencode/` | Model preferences (`model.json`) | Yes |
 | `~/.cache/opencode/` | Cache, downloaded binaries, logs | No (rebuildable) |
@@ -169,7 +169,7 @@ OpenCode supports custom user commands stored as Markdown files:
 - **User commands**: `~/.config/opencode/commands/*.md`
 - **Project commands**: `<project>/.opencode/commands/*.md`
 
-Because `~/.config/opencode` is already persisted, custom commands survive reboots automatically.
+`~/.config/opencode` is HM-generated (`opencode.json`, `AGENTS.md`, `tui.json`, `skills/` store symlinks) and lives on the ephemeral home: files added to it by hand — including `commands/*.md` — are lost on reboot. Declare custom commands in `modules/home/cookiegigi/programs/opencode/` (the `skills/` set is the pattern) so they ride the HM generation.
 
 ---
 

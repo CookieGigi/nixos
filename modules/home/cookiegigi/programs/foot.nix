@@ -43,11 +43,4 @@ in {
   home.packages = [
     pkgs.jetbrains-mono
   ];
-
-  # ── Persistence ────────────────────────────────────────────────
-  home.persistence."/persist" = {
-    directories = [
-      ".config/foot"
-    ];
-  };
 }

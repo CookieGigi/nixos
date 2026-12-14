@@ -130,11 +130,13 @@ in {
   };
 
   # ── Persistence ──────────────────────────────────────────────
+  # gtk-3.0/4.0 only: GTK writes file-chooser `bookmarks` here at
+  # runtime alongside the HM-managed settings.ini. mako's config dir
+  # is pure HM output (one store symlink) — activation rebuilds it.
   home.persistence."/persist" = {
     directories = [
       ".config/gtk-3.0"
       ".config/gtk-4.0"
-      ".config/mako"
     ];
   };
 }
