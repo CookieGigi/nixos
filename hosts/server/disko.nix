@@ -22,7 +22,13 @@
               content = {
                 type = "luks";
                 name = "cookieluks";
-                settings = {allowDiscards = true;};
+                # NVMe main disk: skip dm-crypt workqueues.  medialuks (SATA
+                # HDD) keeps the defaults — no workqueue bypass, no TRIM to pass
+                # through (see the separate disko allowDiscards TODO item).
+                settings = {
+                  allowDiscards = true;
+                  bypassWorkqueues = true;
+                };
                 content = {
                   type = "btrfs";
                   subvolumes = {

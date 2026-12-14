@@ -7,7 +7,6 @@
     ../../modules/desktop/networks/wifi-home.nix
     ../../modules/home
     ../../modules/ai
-    ./tpm.nix
     ./power.nix
     ./backlight.nix
   ];

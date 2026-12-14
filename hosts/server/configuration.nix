@@ -4,7 +4,6 @@
     ./hardware-configuration.nix
     ./disko.nix
     ./ssh.nix
-    ./tpm.nix
     ../../modules/server
     ../../modules/home/default-server.nix
   ];

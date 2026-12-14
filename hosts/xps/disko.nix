@@ -23,6 +23,7 @@
                 name = "cookieluks";
                 settings = {
                   allowDiscards = true;
+                  bypassWorkqueues = true; # NVMe: skip dm-crypt workqueues
                 };
                 content = {
                   type = "btrfs";
