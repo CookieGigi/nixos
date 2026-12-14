@@ -1,4 +1,24 @@
-{lib, ...}: {
+{
+  lib,
+  osConfig,
+  ...
+}: let
+  # GPU-ownership switch on the homelab server
+  # (modules/server/ai-stack.nix). zsh.nix is shared by both homes, so
+  # make the aliases host-aware: from xps the switch is one ssh away
+  # (`-t` gives sudo its password prompt), on the server itself it runs
+  # locally — the `server` ssh host alias is xps-only
+  # (modules/desktop/ssh.nix).
+  onServer = (osConfig.networking.hostName or "") == "server";
+  gpu = cmd:
+    if onServer
+    then "sudo systemctl ${cmd}"
+    else "ssh -t server sudo systemctl ${cmd}";
+  gpuRead = cmd:
+    if onServer
+    then "systemctl ${cmd}"
+    else "ssh server systemctl ${cmd}";
+in {
   programs.zsh = {
     enable = true;
 
@@ -27,6 +47,12 @@
       ip = "ip -color=auto";
       diff = "diff --color=auto";
       mkdir = "mkdir -p";
+
+      # Homelab GPU switch: hand the GPU to the AI stack / back to
+      # immich-ML (restored within ~1 min, or start it yourself).
+      "gpu-ai" = gpu "start ai-stack";
+      "gpu-immich" = gpu "stop ai-stack";
+      "gpu-status" = gpuRead "is-active ai-stack.target immich-machine-learning.service";
     };
 
     # ── Oh-My-Zsh ────────────────────────────────────────────────
