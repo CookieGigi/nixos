@@ -5,6 +5,16 @@
 // focus-ring / border around them with proper rounded corners.
 prefer-no-csd
 
+// Teal cursor: niri renders it on its own surfaces and exports
+// XCURSOR_THEME/XCURSOR_SIZE from this block to everything it spawns.
+// The theme ships in the HM profile via gtk.cursorTheme.package
+// (catppuccin.nix), whose sessionVariables entry covers the
+// systemd-user-service spawn path.
+cursor {
+    xcursor-theme "catppuccin-macchiato-teal-cursors"
+    xcursor-size 24
+}
+
 input {
     keyboard {
         xkb {

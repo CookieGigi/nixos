@@ -52,8 +52,14 @@ in {
   # ── GTK ────────────────────────────────────────────────────────
   gtk = {
     enable = true;
+    # The overridden package ships its themes as
+    # catppuccin-macchiato-teal-standard{,-hdpi,-xhdpi} (lowercase,
+    # size-suffixed; verified in the live store path). The old name
+    # matched nothing: GTK3/4 apps silently fell back to Adwaita and
+    # xdg-desktop-portal-gnome logged a gtk.css parse error every boot.
+    # Scale 1.0 → the "standard" (unscaled) variant.
     theme = {
-      name = "Catppuccin-Macchiato-Teal";
+      name = "catppuccin-macchiato-teal-standard";
       package = pkgs.catppuccin-gtk.override {
         variant = "macchiato";
         accents = ["teal"];
@@ -66,9 +72,16 @@ in {
         accent = "teal";
       };
     };
+    # catppuccin-cursors has no variant/accent override in this pin: it
+    # is one monolithic build exposing every variant as a separate
+    # output (frappeBlue .. macchiatoTeal) with outputsToInstall = [],
+    # so the bare package installs ZERO files — which is why no cursor
+    # dir ever existed on disk despite this entry. The macchiatoTeal
+    # output ships share/icons/catppuccin-macchiato-teal-cursors,
+    # exactly the name below.
     cursorTheme = {
       name = "catppuccin-macchiato-teal-cursors";
-      package = pkgs.catppuccin-cursors;
+      package = pkgs.catppuccin-cursors.macchiatoTeal;
       size = 24;
     };
     gtk3 = {
@@ -107,10 +120,6 @@ in {
   };
   xdg.configFile."Kvantum/kvantum.kvconfig".text = "theme=catppuccin-macchiato-teal-custom\n";
 
-  home.packages = [
-    customKvantum
-  ];
-
   # ── Mako (notifications) ─────────────────────────────────────
   services.mako.settings = {
     background-color = "${c.base}ee";
@@ -129,14 +138,36 @@ in {
     };
   };
 
-  # ── Persistence ──────────────────────────────────────────────
-  # gtk-3.0/4.0 only: GTK writes file-chooser `bookmarks` here at
-  # runtime alongside the HM-managed settings.ini. mako's config dir
-  # is pure HM output (one store symlink) — activation rebuilds it.
-  home.persistence."/persist" = {
-    directories = [
-      ".config/gtk-3.0"
-      ".config/gtk-4.0"
-    ];
+  # ── Home: packages, cursor env, persistence ────────────────────
+  home = {
+    packages = [customKvantum];
+
+    # gtk-3.0/4.0 only: GTK writes file-chooser `bookmarks` here at
+    # runtime alongside the HM-managed settings.ini. mako's config dir
+    # is pure HM output (one store symlink) — activation rebuilds it.
+    persistence."/persist" = {
+      directories = [
+        ".config/gtk-3.0"
+        ".config/gtk-4.0"
+      ];
+    };
+  };
+
+  # ── Cursor session env (user-manager) ─────────────────────────
+  # XCURSOR_* for processes that don't inherit niri's own cursor
+  # config: niri reads its config.kdl `cursor` block and injects
+  # XCURSOR_THEME/XCURSOR_SIZE into everything it spawns (foot, qs,
+  # apps), but systemd user units (e.g. a restarted
+  # quickshell-bar.service) and the apps they launch only see the
+  # user-manager env — this is HM's purpose-built option for that
+  # path (writes environment.d/10-home-manager.conf,
+  # environment.d(5); the QT/LOCALE vars ride the same file.
+  # home.sessionVariables would only feed the shell profile —
+  # verified against the generated file, which carries no
+  # home.sessionVariables). Same values as the kdl block and
+  # gtk.cursorTheme above.
+  systemd.user.sessionVariables = {
+    XCURSOR_THEME = "catppuccin-macchiato-teal-cursors";
+    XCURSOR_SIZE = "24";
   };
 }

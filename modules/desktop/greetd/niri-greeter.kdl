@@ -25,6 +25,15 @@ input {
     }
 }
 
+// Teal cursor at the login screen: the greeter niri loads this config,
+// and the theme ships system-wide via modules/desktop/niri.nix
+// environment.systemPackages — the greeter user only sees the system
+// profile (nerd-fonts precedent).
+cursor {
+    xcursor-theme "catppuccin-macchiato-teal-cursors"
+    xcursor-size 24
+}
+
 // --log-rules: Qt 6.12 text-input-v3 warns about a stale focused surface
 // after a layer window with a text field hides; typing is unaffected.
 spawn-at-startup "@qs@" "--log-rules" "qt.qpa.wayland.textinput.warning=false" "-p" "@greeterConfig@"
