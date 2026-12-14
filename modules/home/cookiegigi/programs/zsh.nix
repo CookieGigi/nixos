@@ -33,7 +33,9 @@ in {
     # ── History ──────────────────────────────────────────────────
     history = {
       path = "$HOME/.zsh_history";
-      ignoreDups = true;
+      # HM defaults ignoreDups to true (a bare removal is a no-op);
+      # HIST_IGNORE_ALL_DUPS subsumes consecutive-dup suppression.
+      ignoreDups = false;
       ignoreAllDups = true;
       ignoreSpace = true;
     };

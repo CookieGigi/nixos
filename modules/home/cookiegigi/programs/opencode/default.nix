@@ -24,6 +24,8 @@
 in {
   home.packages = [
     pkgs.opencode
+    # GC root for the Nix LSP: opencode.json references it only as
+    # text, so without a profile entry a GC would collect it.
     pkgs.nil
     # GC root for the vendored MCP server: opencode.json references it only as
     # text, so without a profile entry a GC would collect it.
