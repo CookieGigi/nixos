@@ -1,6 +1,10 @@
 _: {
   sops = {
     secrets = {
+      # HuggingFace token for model downloads (llama: HF_TOKEN export in
+      # containers/llama/container.nix shellInit + llama-model-download-all).
+      # Group-readable by ai; single declaration — the llama module
+      # doesn't repeat it.
       "hf-token" = {
         owner = "root";
         group = "ai";

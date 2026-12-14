@@ -21,7 +21,10 @@
 in {
   home.packages = with pkgs; [
     quickshell
-    brightnessctl
+    # brightnessctl is not repeated here: BrightnessStatus.qml spawns it
+    # by bare name, and the single declaration lives in the niri session
+    # module (programs/niri/default.nix, next to the other keybind-spawned
+    # utilities).
     # monitor dashboard: reads the nix store db (size + path count) from
     # services/StorageStatus.qml — python3 is not on the session PATH
     # otherwise (sqlite3 module is stdlib).

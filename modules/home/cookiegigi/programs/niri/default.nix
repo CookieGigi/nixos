@@ -60,7 +60,14 @@ in {
   };
 
   home.packages = with pkgs; [
-    nerd-fonts.jetbrains-mono
+    # No fonts here: nerd-fonts.jetbrains-mono is installed system-wide
+    # (modules/desktop/niri.nix fonts.packages) so the greetd quickshell
+    # greeter — running as the greeter user, without this profile — can
+    # render Theme.qml's "JetBrainsMono Nerd Font"; user sessions see
+    # system fonts via fontconfig.
+    # brightnessctl is the session's single declaration: the config.kdl
+    # brightness keybinds and quickshell's BrightnessStatus.qml both
+    # spawn it by bare name from PATH.
     brightnessctl
     playerctl
     swaybg

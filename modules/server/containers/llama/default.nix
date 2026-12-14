@@ -4,10 +4,6 @@
     ./users.nix
   ];
 
-  # HuggingFace token for model downloads (used by both llama-cpp and container)
-  sops.secrets."hf-token" = {
-    owner = "root";
-    group = "ai";
-    mode = "0440";
-  };
+  # The hf-token sops secret is declared once, centrally, in
+  # modules/server/sops.nix (with the consumer notes).
 }

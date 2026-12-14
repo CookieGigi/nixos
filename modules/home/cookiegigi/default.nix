@@ -46,7 +46,8 @@
     };
   };
 
-  home-manager.extraSpecialArgs = {inherit inputs;};
+  # home-manager.extraSpecialArgs ({inherit inputs;}) is set once in
+  # modules/home/default.nix, next to useGlobalPkgs/backupCommand.
 
   home-manager.users.cookiegigi = {
     imports = [
