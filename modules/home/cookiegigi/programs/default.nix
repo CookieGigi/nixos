@@ -32,6 +32,7 @@
     ./thunderbird.nix
     ./bitwarden.nix
     ./backup.nix
+    ./desktop-alert.nix
     ./filen-sync.nix
     ./journal-watch.nix
   ];

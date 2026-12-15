@@ -16,7 +16,7 @@ demand.
 
 | Half | Unit / command | What it does |
 |---|---|---|
-| Push | `journal-error-watch.service` (systemd user, `default.target`) | `journalctl -f -n 0 -p err -o json` — each new error → `notify-send -u critical -a "System"`, which mako renders and the notification center lists (`app_name` "System", critical → peach border) |
+| Push | `journal-error-watch.service` (systemd user, `default.target`) | `journalctl -f -n 0 -p err -o json` — each new error → `desktop-alert` (shared critical-toast helper, `programs/desktop-alert.nix`), which mako renders and the notification center lists (`app_name` "System", critical → peach border, 30 s expiry — `[urgency=critical]` section in `catppuccin.nix`; bodies truncate at 240 chars with a full-text hint) |
 | Pull | `journal-errors` (on PATH, spawned by `services/JournalStatus.qml`) | `journalctl -b -p err -o json` filtered → `{count, last}` JSON for the center's system row; `--raw` prints the filtered log lines for the row's View chip |
 
 The pull side runs only when the notification center opens — no daemon,

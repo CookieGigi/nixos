@@ -1,4 +1,8 @@
-{pkgs, ...}: let
+{
+  config,
+  pkgs,
+  ...
+}: let
   # Known-noise filter — the 2026-12-11 log sweep's triaged set
   # (docs/TODO.md → "log findings"): recurring, verified-harmless boot
   # chatter. One source of truth for both halves below (push toasts and
@@ -11,7 +15,13 @@
 
   # Both scripts run from systemd user units / the session; keep their
   # PATH self-contained (journalctl is not in a unit's default PATH).
-  scriptPath = "${pkgs.coreutils}/bin:${pkgs.gnugrep}/bin:${pkgs.systemd}/bin:${pkgs.jq}/bin:${pkgs.libnotify}/bin";
+  scriptPath = "${pkgs.coreutils}/bin:${pkgs.gnugrep}/bin:${pkgs.systemd}/bin:${pkgs.jq}/bin";
+
+  # Shared critical-toast channel (programs/desktop-alert.nix): user-bus
+  # wiring, critical urgency, char-safe body truncation + the full-text
+  # hint live there; expiry + styling are mako-side ([urgency=critical],
+  # catppuccin.nix).
+  alert = config.cookiegigi.desktopAlert;
 
   # Pull half: the current boot's error summary for the notification
   # center's system row (services/JournalStatus.qml — MailStatus-style
@@ -41,9 +51,6 @@
   watchScript = pkgs.writeShellScript "journal-error-watch" ''
     set -u
     export PATH="${scriptPath}"
-    # notify-send needs the user bus; user units may not carry the
-    # session environment.
-    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
     noise="${noise}"
     state="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/journal-watch"
     cooldown=600 # identical unit+message re-toasts at most every 10 min
@@ -73,14 +80,16 @@
       printf '%s %s\n' "$ws" "$bc" > "$state/burst"
       if [ "$bc" -gt "$burst_max" ]; then
         if [ "$bc" -eq $((burst_max + 1)) ]; then
-          notify-send -u critical -a "System" "Journal error burst" \
-            "More than $burst_max errors in the last minute — further toasts suppressed. See: journalctl -b -p err" 2>/dev/null || true
+          "${alert}" "System" "Journal error burst" \
+            "More than $burst_max errors in the last minute — further toasts suppressed. See: journalctl -b -p err"
         fi
         continue
       fi
-      notify-send -u critical -a "System" \
+      # Full message: desktop-alert owns truncation (+ the full-text
+      # hint) so long journal bodies don't blow up the toast.
+      "${alert}" "System" \
         "System error: $(printf '%s' "$unit" | head -c 80)" \
-        "$(printf '%s' "$msg" | head -c 240)" 2>/dev/null || true
+        "$msg"
     done
   '';
 in {

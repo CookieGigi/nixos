@@ -205,6 +205,12 @@
   # event, single-write appends are atomic). The journal keeps the
   # full-fidelity history — these files are the compact, persisted record
   # the indicator will read.
+  # Shared critical-toast channel (programs/desktop-alert.nix): the
+  # notify-send user-bus/urgency/truncation policy lives there, so the
+  # senders below just name their app + message. Expiry and styling are
+  # mako-side ([urgency=critical], catppuccin.nix).
+  alert = config.cookiegigi.desktopAlert;
+
   stateDir = "${config.home.homeDirectory}/.local/state/backup-monitor";
 
   # Shared bookkeeping: read-modify-write <job>.json (atomic tmp+mv so a
@@ -216,10 +222,7 @@
   # line on transition only; the journal holds every attempt.
   backupState = pkgs.writeShellScript "backup-state" ''
     set -u
-    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin:${pkgs.libnotify}/bin"
-    # notify-send needs the user bus; timer units may not carry the
-    # session environment.
-    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin"
     state_dir="${stateDir}"
     events="$state_dir/events.log"
     cmd="''${1:-}"
@@ -277,9 +280,9 @@
     # hourly retry that means "~3 h persistently failing". One-off
     # failures self-heal silently but stay visible in state + events.
     if [ "$status" = "fail" ] && [ "$old_cf" -lt 3 ] && [ "$new_cf" -ge 3 ]; then
-      notify-send -u critical -a "Backup" \
+      "${alert}" "Backup" \
         "Backup failing: $job backup" \
-        "3 consecutive failures. ''${detail}See: journalctl --user -u $job-backup" 2>/dev/null || true
+        "3 consecutive failures. ''${detail}See: journalctl --user -u $job-backup"
     fi
     exit 0
   '';
@@ -289,8 +292,7 @@
   # towards the job state files (single-writer rule).
   freshnessCheck = pkgs.writeShellScript "backup-freshness-check" ''
         set -u
-        export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin:${pkgs.libnotify}/bin"
-        export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/bus}"
+        export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin"
         state_dir="${stateDir}"
         events="$state_dir/events.log"
         now=$(date +%s)
@@ -332,7 +334,7 @@
           if [ -n "$last" ] && [ "$((now - last))" -lt "$renag_after" ]; then send=0; fi
           if [ "$send" = 1 ]; then
             printf '%s fresh stale %s\n' "$(date -Is)" "$(printf '%s' "$msg" | tr '\n' ';')" >> "$events"
-            notify-send -u critical -a "Backup" "Backup attention needed" "$msg" 2>/dev/null || true
+            "${alert}" "Backup" "Backup attention needed" "$msg"
             tmp="$state_dir/freshness.json.$now.tmp"
             jq --argjson now "$now" '.alerting=true | .last_alert_ts=$now' \
               <<<"$fr" > "$tmp" 2>/dev/null && mv "$tmp" "$state_dir/freshness.json" || rm -f "$tmp"

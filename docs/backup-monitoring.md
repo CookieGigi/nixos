@@ -53,8 +53,16 @@ journal keeps every attempt in full.
 
 ## Alerts
 
+All toasts go through the shared `desktop-alert` helper
+(`programs/desktop-alert.nix`: user-bus wiring, critical urgency,
+240-char truncation + full-text hint). Mako renders critical urgency with
+the `[urgency=critical]` section (`catppuccin.nix`): peach border on
+mantle — the center's critical-card convention — and a 30 s expiry (no
+persist-to-dismiss; the notification center keeps expired toasts as
+history).
+
 - **Failing**: critical mako toast on the transition into **3
-  consecutive** failures (`notify-send -u critical -a Backup`). With the
+  consecutive** failures (`desktop-alert Backup`). With the
   restic unit's hourly retry that means "~3 h persistently failing";
   one-off failures self-heal silently but stay visible in the state
   files and events.

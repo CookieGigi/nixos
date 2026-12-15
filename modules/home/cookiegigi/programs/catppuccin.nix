@@ -136,6 +136,19 @@ in {
     "mode=do-not-disturb" = {
       invisible = 1;
     };
+    # Critical toasts carry actionable alerts (backup failing, journal
+    # errors): they outlive the 5 s default at 30 s — deliberately NOT
+    # persist-to-dismiss (0): the notification center keeps expired
+    # toasts as history, so a stack of undismissable toasts would only
+    # cost attention. Styling mirrors the center's critical-card
+    # convention (NotificationCenter.qml: mantle card, peach border).
+    # Rendered as a mako criteria section ([urgency=critical]); only
+    # style options + timeout are overridden, everything else inherits.
+    "urgency=critical" = {
+      background-color = "${c.mantle}ee";
+      border-color = "${c.peach}ff";
+      default-timeout = 30000;
+    };
   };
 
   # ── Home: packages, cursor env, persistence ────────────────────
