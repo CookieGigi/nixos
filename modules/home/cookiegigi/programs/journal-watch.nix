@@ -4,9 +4,10 @@
   # chatter. One source of truth for both halves below (push toasts and
   # the pull summary); the journal itself still records everything.
   # ERE alternation matched against MESSAGE. The bootctl random-seed
-  # lines leave this list once the disko umask fix (TODO) lands; the
-  # sudo line is this user's own `sudo true` agent preflights.
-  noise = "Ignoring duplicate name|Hands-Free Voice gateway SDP record|world accessible, which is a security hole|NVRM: loading NVIDIA|Failed to adjust io pressure threshold|unable to locate daemon control file|bridge window.*failed to assign|Primary bus is hard wired to 0|ACPI BIOS Error|ACPI Error: Aborting method|Errors from xkbcomp are not fatal|ucsi_acpi.*(UCSI_GET_PDOS failed|unknown error)|: a password is required ;";
+  # "world accessible" lines left this list with the disko ESP umask=0077
+  # fix (2026-12-15) — if they ever reappear, that is a regression worth
+  # a toast; the sudo line is this user's own `sudo true` agent preflights.
+  noise = "Ignoring duplicate name|Hands-Free Voice gateway SDP record|NVRM: loading NVIDIA|Failed to adjust io pressure threshold|unable to locate daemon control file|bridge window.*failed to assign|Primary bus is hard wired to 0|ACPI BIOS Error|ACPI Error: Aborting method|Errors from xkbcomp are not fatal|ucsi_acpi.*(UCSI_GET_PDOS failed|unknown error)|: a password is required ;";
 
   # Both scripts run from systemd user units / the session; keep their
   # PATH self-contained (journalctl is not in a unit's default PATH).

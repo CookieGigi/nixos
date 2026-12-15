@@ -15,6 +15,11 @@
                 type = "filesystem";
                 format = "vfat";
                 mountpoint = "/boot";
+                # Root-only ESP (vfat umask sets fmask + dmask): kills
+                # bootctl's "world accessible" security-hole warnings.
+                # Nothing user-facing reads /boot — only root and the
+                # firmware (systemd-boot) do.
+                mountOptions = ["umask=0077"];
               };
             };
             luks = {
