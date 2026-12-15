@@ -21,14 +21,14 @@ _: {
     {
       key = "<leader>tf";
       mode = "n";
-      options.desc = "Run test file";
-      action = "<cmd>lua require('neotest').run.run(vim.fn.expand('%'))<CR>";
+      options.desc = "Run test file (skip long tests)";
+      action = "<cmd>lua require('neotest').run.run({ vim.fn.expand('%'), extra_args = { '-m', 'not long_test' } })<CR>";
     }
     {
       key = "<leader>td";
       mode = "n";
-      options.desc = "Run test directory";
-      action = "<cmd>lua require('neotest').run.run(vim.fn.getcwd())<CR>";
+      options.desc = "Run test directory (skip long tests)";
+      action = "<cmd>lua require('neotest').run.run({ vim.fn.getcwd(), extra_args = { '-m', 'not long_test' } })<CR>";
     }
     {
       key = "<leader>tr";
@@ -51,8 +51,8 @@ _: {
     {
       key = "<leader>tw";
       mode = "n";
-      options.desc = "Toggle test watch";
-      action = "<cmd>lua require('neotest').watch.toggle()<CR>";
+      options.desc = "Toggle test watch (skip long tests)";
+      action = "<cmd>lua require('neotest').watch.toggle({ vim.fn.expand('%'), extra_args = { '-m', 'not long_test' } })<CR>";
     }
   ];
 }
