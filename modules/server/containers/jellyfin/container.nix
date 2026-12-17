@@ -28,6 +28,14 @@
       dropCapabilities = ["all"];
       noNewPrivileges = true;
     };
-    serviceConfig.RestartSec = 5;
+    # Bounded like the immich-ML/llama incident fix: post-restart library
+    # scans spawn parallel ffmpeg thumbnail/trickplay extractors
+    # (-threads 0 each) — the 2026-12-17 post-switch scan flooded the
+    # run queue to load ~200 and starved sshd before these caps existed.
+    serviceConfig = {
+      CPUQuota = "400%";
+      MemoryMax = "6G";
+      RestartSec = 5;
+    };
   };
 }

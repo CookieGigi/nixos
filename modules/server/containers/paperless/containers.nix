@@ -118,6 +118,12 @@
       [Service]
       ExecStartPre=${pkgs.podman}/bin/podman wait --condition=healthy paperless-db
       ExecStartPre=${pkgs.podman}/bin/podman wait --condition=healthy paperless-broker
+      # Bounded like the immich-ML/llama incident fix: OCR batches (bulk
+      # drive ingest, tesseract + archive versions) must never starve the
+      # box — the 2026-12-17 whole-drive bulk run hit load ~200 and
+      # starved sshd before these caps existed.
+      CPUQuota=400%
+      MemoryMax=8G
       Restart=always
       RestartSec=5
       TimeoutStartSec=300
