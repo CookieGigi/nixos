@@ -40,10 +40,33 @@ so a partially-synced mirror copy is never consumed) from
 - **immich**: the external library's *content* moved from the old
   `/media/pictures` layout to the JD tree (`80_PHOTOS` has the reorganized
   canonical: `DCIM/`, `drone/`, `library/`, `Marriage/`, …). Old asset
-  paths vanish → the assets show as **offline**; the new paths import on
-  the next scan. After the first scan: Library → remove offline assets.
-  Albums referencing old external assets may need re-adding. Thumbnails
-  re-generate for the new paths (background job, one-off).
+  paths vanish → the assets go **offline**; the new paths import on the
+  next scan. Albums referencing old external assets may need re-adding.
+  **v3 note (2026-12-17)**: the old "Library → remove offline assets"
+  button is GONE in v3.1.0 — the ~9.1k old-path ghosts (8,613 Pictures +
+  536 Videos) are offline (= invisible in the timeline, excluded from
+  search) and carry no removal API; they only inflate library
+  statistics. Harmless; re-check on the next immich bump.
+  **Freeze aftermath — repaired 2026-12-17**: freeze #2 (incident below)
+  died mid-processing of the W2 import batch: postgres kept the 10,156
+  new-path asset rows, but the redis-backed per-asset job queues lost
+  their backlog, leaving 10,171 of 13,230 timeline assets half-processed
+  (thumbhash NULL, no exif dimensions). immich v3's timeline bucket
+  listing EXCLUDES such assets — whole months vanished from the UI (Nov
+  65/65, Oct 170/220, Dec 12/13, sprinkles in every era) while every
+  scan reports "0 to import" because the rows exist. The job `start`
+  command no-ops (empty queue, no re-enumeration). Repair is surgical
+  via API: enumerate the timeline assets (paged metadata search per
+  bucket), then `POST /api/assets/jobs` with `refresh-metadata` +
+  `regenerate-thumbnail` for the thumbless ones (500-ID chunks — the
+  offline ghosts are excluded by construction). Assets re-enter the
+  timeline progressively as their thumbnails land. If months ever go
+  blank again after a crash: check `/api/timeline/bucket` item counts
+  against `/api/timeline/buckets` counts first — items < count means
+  half-processed assets, not missing files.
+  **Enable the library watch** for near-real-time ingest — inotify
+  reaches the container through the read-only binds (same inodes), so
+  new mirror files import without manual scans.
   **Incident 2026-12-13 (×2)**: the re-scan froze the whole box both times
   it was attempted — at immich-ML's first CUDA inference, services died
   progressively (journald → sshd → monitoring) while every host metric
