@@ -46,7 +46,7 @@
     cmd="''${1:-}"
     job="''${2:-}"
     if [ -z "$cmd" ] || [ -z "$job" ]; then
-      echo "usage: backup-state {start|finish} <job> [status] [detail]" >&2
+      echo "usage: backup-state {start|finish|emit} <job> [status] [detail]" >&2
       exit 64
     fi
     mkdir -p "$state_dir" /run/node-exporter
@@ -89,6 +89,29 @@
       tmp="$state.$now.tmp"
       jq --argjson now "$now" '.status="running" | .started_at=$now | .finished_at=null | .duration_s=null' \
         <<<"$cur" > "$tmp" 2>/dev/null && mv "$tmp" "$state" || rm -f "$tmp"
+      write_metrics
+      exit 0
+    fi
+
+    # Boot-time re-emit (backup-metrics-emit.service): /run is tmpfs, so
+    # backup.prom vanishes at every reboot and the gauges would be absent
+    # until the next Sat 06:00 transition. Pure mirror of the persisted
+    # state — except one reconciliation: a persisted "running" with no
+    # live run means the box died mid-run (systemd kill bypasses the EXIT
+    # trap), and the phantom would mirror homelab_backup_running 1 for up
+    # to a week. Record the interrupted run as a real failure via the
+    # finish path (failures+1, events.log, metrics), unless the run is
+    # genuinely in flight — the Persistent timer fires missed Saturdays
+    # at boot, and a Type=oneshot unit is "activating" its whole run.
+    if [ "$cmd" = "emit" ]; then
+      ustate=$(${pkgs.systemd}/bin/systemctl is-active server-restic-backup.service 2>/dev/null || true)
+      if [ "$(jq -r '.status // "unknown"' "$state" 2>/dev/null || echo unknown)" = "running" ]; then
+        case "$ustate" in
+          active | activating) ;; # genuine run — mirror it
+          "") ;; # can't tell — mirror, never invent a failure
+          *) exec "$0" finish "$job" fail "interrupted by reboot" ;;
+        esac
+      fi
       write_metrics
       exit 0
     fi
@@ -284,6 +307,28 @@ in {
         Type = "simple";
         ExecStart = webdavProxy;
         Restart = "no";
+      };
+    };
+
+    # Re-emit the backup gauges at boot: /run is tmpfs, so backup.prom
+    # (written only on job transitions) is absent after every reboot
+    # until the next Sat 06:00 run — the backup_stale Grafana alert
+    # (monitoring-grafana.nix) needs the series right after boot. The
+    # emit also reconciles a stale "running" left by a mid-run power
+    # loss (see the emit branch in backup-state). Idempotent: a pure
+    # rewrite of the same gauges the transitions write.
+    backup-metrics-emit = {
+      description = "Re-emit backup gauges from persisted state (backup.prom)";
+      wantedBy = ["multi-user.target"];
+      # The state dir lives on /persist — never emit before the mount.
+      unitConfig.RequiresMountsFor = stateDir;
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${backupState} emit server-restic";
+        # Insurance: a failed emit must not leave the series absent
+        # until Saturday.
+        Restart = "on-failure";
+        RestartSec = "30";
       };
     };
 

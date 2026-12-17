@@ -169,6 +169,12 @@ in {
                 (alert "gpu_missing" "NVIDIA exporter unavailable" "up{job=\"nvidia\"} == bool 0" 0)
                 (alert "llama_missing" "llama.cpp server stopped" "1 - node_systemd_unit_state{name=\"podman-llama.service\",state=\"active\"}" 0)
                 (alert "podman_missing" "Podman stats collector stale" "time() - node_textfile_mtime_seconds{file=\"/run/node-exporter/podman.prom\"}" 180)
+                # Weekly Sat 06:00 job: fires when the last success is
+                # older than 9 d — one missed run plus retry grace. The
+                # absent-series case boots straight to Alerting
+                # (noDataState), which is what backup-metrics-emit
+                # (restic-backup.nix) exists to prevent.
+                (alert "backup_stale" "Server backup stale" "time() - homelab_backup_last_success_timestamp_seconds{job=\"server-restic\"}" 777600)
               ];
             }
           ];

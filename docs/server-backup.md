@@ -98,8 +98,21 @@ full fidelity. Every state change also rewrites
 `homelab_backup_consecutive_failures`, `homelab_backup_running`,
 `homelab_backup_last_duration_seconds` — scraped by the node-exporter
 textfile collector (30 s, [monitoring.nix](../modules/server/monitoring.nix)),
-so the metrics are the freshness check. Grafana alert / quickshell pill wiring
-is a deliberate later step; the contract is already readable today:
+so the metrics are the freshness check.
+
+`/run` is tmpfs, so `backup-metrics-emit.service` re-emits `backup.prom` from
+the persisted JSON once per boot (`wantedBy` multi-user, ordered after the
+`/persist` mount). The emit is also the one reconciliation point: a persisted
+`running` with no live run — the box died mid-run, a systemd kill bypasses
+the script's EXIT trap — is recorded as `fail "interrupted by reboot"`
+(failures+1, events.log) instead of mirroring a phantom
+`homelab_backup_running 1` for a week; a genuinely in-flight run (Persistent
+timer catch-up at boot) is never falsely failed.
+
+Grafana wires the freshness check as the `backup_stale` alert
+([monitoring-grafana.nix](../modules/server/monitoring-grafana.nix)): the
+last success older than **9 days** (weekly cadence — one missed Saturday plus
+retry grace). The contract is readable today:
 
 ```bash
 ssh server cat /persist/backups/backup-monitor/server-restic.json
