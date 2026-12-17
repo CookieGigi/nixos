@@ -16,24 +16,28 @@ The module lives in `modules/server/containers/paperless/`.
 
 | Host path | Purpose |
 | --- | --- |
-| `/media/documents/archive` | Paperless-managed original documents |
-| `/media/documents/inbox` | Import queue; successfully imported files are removed |
+| `/persist/paperless/media/documents/originals` | Paperless-managed original documents |
+| `/persist/paperless/consume` | Import queue (fed by the drive-ingest staging job); successfully imported files are removed |
 | `/persist/paperless/data` | Application state and search index |
 | `/persist/paperless/media` | Generated archive PDFs and thumbnails |
 | `/persist/paperless/export` | Destination for manual document exports |
 | `/persist/paperless/postgres` | PostgreSQL database |
 | `/persist/paperless/broker` | Valkey persistence |
 
-Upload files through the UI or place them in the inbox. Do not move or edit
-files in the managed archive directly. Existing books and other document
-directories are not consumed. The `media` group can write to the inbox and
-read originals; application, database, and broker processes use dedicated
-UIDs 404, 405, and 406.
+Everything lives under `/persist` (originals left `/media/documents/archive`
+in the 2026-12-17 retirement), so the weekly server restic job covers
+originals, archive versions, index, and database as ordinary app state.
 
-The originals directory is mounted inside the application's media directory
-to keep originals on HDD and generated files on NVMe. Backups must include
-both storage tiers and the PostgreSQL database. Persistence is not a backup;
-this module does not schedule backups.
+Document ingest is drive-first ([drive-ingest.md](drive-ingest.md)): the
+`paperless-drive-ingest` staging job copies settled document-format files
+from the whole `~/Sync` mirror (except the app-owned JD areas) into the
+consume dir with the mirror-relative path preserved — recursive consume +
+`SUBDIRS_AS_TAGS` turn the JD location into tags. The drive keeps every
+source file; paperless's copies are its index. UI uploads still work, but
+their originals never touch the drive (restic-only). To force a re-ingest,
+delete the doc in paperless, empty its trash, then rename the file on the
+drive. Application, database, and broker processes use dedicated UIDs 404,
+405, and 406; the `media` group can write the consume dir.
 
 ## Secrets
 

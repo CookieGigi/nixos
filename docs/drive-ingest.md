@@ -13,7 +13,7 @@ ingest step anymore. Wiring: [drive-ingest.nix](../modules/server/drive-ingest.n
 | immich external library | `~/Sync/80_PHOTOS`, `81_VIDEO` | `/media/pictures`, `/media/videos` | on library scan (enable the library's watch for near-real-time) |
 | jellyfin | `~/Sync/81_VIDEO` | `/media/videos` | on library scan |
 | bookorbit | `~/Sync/83_BOOKS` | `/books` | on app scan |
-| paperless | staged from `~/Sync/00_INBOX/paperless` | consume dir (unchanged) | ≤ 5 min (copy-job timer) |
+| paperless | staged from the whole `~/Sync` JD tree | consume dir (`/persist/paperless/consume`) | ≤ 5 min (copy-job timer) |
 
 The `/srv/sync/*` paths are **read-only bind mounts** of the mirror's JD
 areas: the mirror lives under the 700 home dir, so the binds expose exactly
@@ -23,17 +23,39 @@ Nothing but the filen daemon may ever write the mirror.
 
 ## The paperless staging job
 
-`paperless-drive-ingest` (5-min timer): copies settled files (mtime ≥ 5 min,
-so a partially-synced mirror copy is never consumed) from
-`~/Sync/00_INBOX/paperless` into the consume dir. Two deliberate semantics:
+`paperless-drive-ingest` (5-min timer): stages settled files (mtime ≥ 5 min,
+so a partially-synced mirror copy is never consumed) from the **whole JD
+tree** into the paperless consume dir (`/persist/paperless/consume`).
+Paperless is the search/index layer over the drive: the drive stays the
+canonical store, paperless keeps a full-text-searchable copy. Four
+deliberate semantics:
 
 - **Copy-only, never delete** — paperless's consume dir deletes what it
   ingests; deleting from a synced folder would propagate to the drive.
   The drive keeps the original; paperless keeps its archive copy.
 - **Never resurrect** — a persisted done-list
   (`/persist/var/lib/drive-ingest/paperless-done`) records every staged
-  filename, so a consumed file is never re-staged. Rename the file in the
-  drive to ingest it again.
+  *relative path*, so a consumed file is never re-staged.
+- **Duplicates absorbed** — paperless runs with
+  `PAPERLESS_CONSUMER_DELETE_DUPLICATES=true`: renaming or moving a file
+  re-stages it, but its MD5 already exists, so it is silently discarded
+  instead of retrying forever. To force a true re-ingest: delete the doc
+  in paperless, **empty paperless's trash** (frees the MD5), then rename
+  the file on the drive.
+- **Location → tags** — staging preserves the mirror-relative path and
+  paperless consumes recursively with `SUBDIRS_AS_TAGS`, so
+  `20_GUILLAUME_FR/40_BANK/x.pdf` arrives tagged `20_GUILLAUME_FR` +
+  `40_BANK`. Tags do not follow later moves on the drive (the duplicate
+  is discarded); delete + re-ingest to retag.
+
+Watched: every mirror area by default. Excluded: `80_PHOTOS` (immich),
+`81_VIDEO` (jellyfin), `82_GAMES` (screenshots/game data), `83_BOOKS`
+(bookorbit), `84_NOTES` (the Obsidian vault), `85_MAIL` (mail state),
+`00_IN_PROGRESS` (transient), any dot dir. A new drive area is watched
+automatically — add future app areas to the prune list in
+[drive-ingest.nix](../modules/server/drive-ingest.nix). Only paperless
+formats are staged (pdf, png, jpg, jpeg, tif, tiff, webp, gif) — docx/md
+etc. can't be consumed and are never staged.
 
 ## Post-switch notes (2026-12-13)
 
@@ -95,10 +117,13 @@ so a partially-synced mirror copy is never consumed) from
   rather than a subdir that only existed in the old tree).
 - **bookorbit**: `/books` now shows the drive's `83_BOOKS` layout
   (`Dev/`, `Fiction/`, loose files) — the migrated book library included.
-- **Not repointed yet** (deliberate): jellyfin `/media/music` (no music
-  area in the drive yet), paperless's archive-originals mount. Both are
-  `/media` leftovers handled by the (pending, separate) `/media`
-  retirement.
+- **`/media` retired (2026-12-17)**: paperless's originals + consume moved
+  to `/persist/paperless/{media/documents/originals,consume}` (restic
+  covers them), jellyfin's empty `/media/music` mount and Music library
+  were dropped. The audit-covered duplicates (`/media/pictures`,
+  `/media/videos`, `/media/documents/books`) were deleted after
+  re-verification — runbook below. `/media` now holds only `/media/ai`
+  (llama weights, `llama/users.nix` owns its layout).
 - **Backup interaction**: the mirror stays excluded from the server
   restic job (decision 2026-12-13) — its *versioned* copy rides the xps
   job ([restic-backup.md](restic-backup.md)), whose LAN repo physically
@@ -113,3 +138,43 @@ systemctl start paperless-drive-ingest          # run now
 findmnt /srv/sync/80_PHOTOS                     # bind views healthy
 journalctl -u paperless-drive-ingest -n 20       # what was staged
 ```
+
+## `/media` retirement — maintenance runbook (2026-12-17)
+
+One window, sudo required. The config side is the `vibe/retire-media`
+branch; this is the live half.
+
+1. **Quiesce paperless** so no originals arrive mid-migration:
+   `sudo systemctl stop paperless-drive-ingest.timer paperless.service`
+2. **Migrate the 21 originals** (45M) off `/media`:
+   `sudo cp -a /media/documents/archive/. /persist/paperless/media/documents/originals/`
+   then verify — `sudo diff -r /media/documents/archive /persist/paperless/media/documents/originals`
+   must be empty and the file count 21. (Both trees are `paperless:media`;
+   `cp -a` preserves it. The in-container path is unchanged, and the DB
+   stores no absolute paths, so paperless sees nothing but its own files.)
+3. **Switch**: `make server-switch` — paperless starts on the new mounts;
+   jellyfin starts without the music bind; the staging job now targets
+   `/persist/paperless/consume`.
+4. **Migrate the done-list keys** (basename → relative path, so already
+   consumed `00_INBOX/paperless` files are not re-staged):
+   `sudo sed -i 's#^#00_INBOX/paperless/#' /persist/var/lib/drive-ingest/paperless-done`
+   (idempotence: only run once, before the timer's next run — `sudo systemctl start paperless-drive-ingest.timer`).
+5. **Bulk ingest** — the first run stages the whole document corpus
+   (~320 files / ~650M across the JD areas; app areas excluded).
+   Expect **2–4 h of CPU OCR**; monitor the paperless task queue / load.
+   Already-indexed files (the 10 migrated originals, the test doc) are
+   absorbed as MD5 duplicates and discarded.
+6. **Verify**: open an existing doc in the paperless UI (original serves
+   from the new path); confirm a freshly-ingested doc carries its JD
+   tags; in jellyfin delete the now-empty Music library (UI: Libraries)
+   and check the Videos library still plays.
+7. **Re-verify the duplicates, then delete** (~82G freed; both `sudo`):
+   spot-check twins first —
+   `sudo find /media/pictures -type f | head -3` vs the same paths under
+   `~/Sync/80_PHOTOS` (sha256sum both sides; the 2026-12-13 audit already
+   sha256-verified both trees, this re-checks nothing changed since) —
+   then
+   `sudo rm -rf /media/pictures /media/videos /media/documents`
+   `/media` keeps only `/media/ai` (llama weights). The next restic run
+   grows by the paperless originals + OCR archive versions (~1–1.3G
+   logical), already inside the `/persist` set.

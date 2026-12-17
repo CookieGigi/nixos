@@ -35,7 +35,12 @@ prerequisite: `/media` is **100 % covered by the Filen drive** — 81.22 GiB
 byte-identical to the JD tree, and the 39.8 GiB album zip
 (`Download 2026-07-31…zip`) 99.92 % identical; the stragglers were migrated
 into the tree and the zip deleted. `/media` already has three copies (cloud +
-both local mirrors), so it is not backed up here.
+both local mirrors), so it is not backed up here. The 2026-12-17 retirement
+went further: the library trees left `/media` entirely (only the
+re-downloadable `/media/ai` weights remain), and paperless's originals moved
+into `/persist/paperless/media` — they now ride this job as ordinary app
+state (+~1.3 GiB logical with the whole-drive ingest corpus and its OCR
+archive versions).
 
 The backup set is `/persist` minus the excludes
 (`restic-excludes-server` in [restic-backup.nix](../modules/server/restic-backup.nix)):
@@ -45,6 +50,7 @@ The backup set is `/persist` minus the excludes
 | `home/cookiegigi/Sync` | the drive's mirror — three copies exist already, and its *versioned* copy rides the xps job, whose LAN repo physically lives on this very HDD ([restic-backup.md](restic-backup.md)); server set stays lean (decision 2026-12-13) |
 | `var/lib/llama-cpp`, `speaches/cache`, `immich/model-cache` | re-downloadable model weights |
 | `jellyfin/cache` | regenerable transcode/artwork cache |
+| `paperless/consume` | transient drive-ingest staging — the drive keeps every source file, and paperless moves what it ingests into its media tree |
 | `tmp` | scratch space (any path segment named `tmp`) |
 
 ~123 GiB logical source (~1.17M files — the immich state dominates; the

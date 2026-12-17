@@ -18,7 +18,12 @@
   # (sha256 both sides) found 81.22 GiB of it byte-identical to the
   # Filen drive and the rest (a 39.8 GiB album zip) 99.92% identical;
   # the stragglers were migrated into the JD tree and the zip deleted.
-  # It already has three copies (cloud + both local mirrors).
+  # It already has three copies (cloud + both local mirrors). Since the
+  # 2026-12-17 retirement (docs/drive-ingest.md) the tree holds only
+  # /media/ai — re-downloadable llama weights (see the exclude below).
+  # Paperless originals left /media for /persist/paperless/media, so
+  # they ride this job as ordinary app state (+~1.3 GiB with the
+  # whole-drive ingest corpus and its OCR archive versions).
   #
   # ── Monitoring (same contract as docs/backup-monitoring.md) ──────────
   # One writer per file: server-restic.json ← backupState only,
@@ -137,6 +142,9 @@
     immich/model-cache
     # Regenerable transcode / artwork cache
     jellyfin/cache
+    # Paperless consume staging — transient by design: the drive keeps
+    # the source, paperless moves what it ingests into media/documents
+    paperless/consume
     # Scratch space (matches any path segment named tmp)
     tmp
   '';

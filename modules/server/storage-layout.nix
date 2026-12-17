@@ -2,8 +2,10 @@ _: {
   # ===========================================================================
   # Shared Media Group
   # ===========================================================================
-  # All media-consuming services are added to the `media` group so they can
-  # read /media/* as a shared library.
+  # Media-consuming services are in the `media` group so they can read the
+  # service data dirs that sit under /persist (paperless consume/export,
+  # bookorbit app). The drive library itself is read through the
+  # world-readable /srv/sync/* bind views (drive-ingest.nix).
   # ===========================================================================
 
   users = {
@@ -18,22 +20,17 @@ _: {
   # ===========================================================================
   # Directory Layout with Correct Ownership
   # ===========================================================================
-  # /media  — warm tier, shared by all media apps via `media` group.
-  #           2775 + setgid so new files inherit the `media` group.
+  # /media  — HDD AI-weights tier (/media/ai, llama models — layout owned
+  #           by llama/users.nix). The media library itself lives on the
+  #           Filen drive; apps read the ~/Sync mirror via /srv/sync/*.
+  #           Retired 2026-12-17 (docs/drive-ingest.md): pictures, videos,
+  #           music and documents left the tree.
   # /backup — cold tier, snapshots.
   # /data   — hot tier, working space.
   # /persist — hot tier, app data owned by the respective service user.
   # ===========================================================================
 
   systemd.tmpfiles.rules = [
-    # -------------------------------------------------------------------------
-    # HDD /media — warm tier, shared read access
-    # -------------------------------------------------------------------------
-    "d /media/pictures             2775 root media -"
-    "d /media/videos               2775 root media -"
-    "d /media/music                2775 root media -"
-    "d /media/documents            2775 root media -"
-
     # -------------------------------------------------------------------------
     # HDD /backup — cold tier
     # -------------------------------------------------------------------------

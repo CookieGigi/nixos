@@ -73,7 +73,7 @@
       Description=Paperless-ngx
       After=network-online.target paperless-db.service paperless-broker.service
       Requires=paperless-db.service paperless-broker.service
-      RequiresMountsFor=/persist/paperless /media/documents/archive /media/documents/inbox
+      RequiresMountsFor=/persist/paperless
 
       [Container]
       Image=ghcr.io/paperless-ngx/paperless-ngx:3.6.0
@@ -85,9 +85,8 @@
       Group=200
       Volume=/persist/paperless/data:/usr/src/paperless/data
       Volume=/persist/paperless/media:/usr/src/paperless/media
-      Volume=/media/documents/archive:/usr/src/paperless/media/documents/originals
       Volume=/persist/paperless/export:/usr/src/paperless/export
-      Volume=/media/documents/inbox:/usr/src/paperless/consume
+      Volume=/persist/paperless/consume:/usr/src/paperless/consume
       EnvironmentFile=/run/secrets/paperless-app-env
       Environment=PAPERLESS_REDIS=redis://paperless-broker:6379
       Environment=PAPERLESS_DBENGINE=postgresql
@@ -103,6 +102,15 @@
       Environment=PAPERLESS_REDIRECT_LOGIN_TO_SSO=false
       Environment=PAPERLESS_TIME_ZONE=Europe/Paris
       Environment=PAPERLESS_OCR_LANGUAGE=fra+eng
+      # Whole-drive ingest (docs/drive-ingest.md): the consume dir is fed
+      # by the paperless-drive-ingest staging job with the mirror-relative
+      # path preserved, so recursive consume turns the JD location into
+      # tags. DELETE_DUPLICATES absorbs renames/moves (the doc is already
+      # indexed by MD5) instead of retrying them forever; a true re-ingest
+      # needs the paperless doc deleted + trash emptied first.
+      Environment=PAPERLESS_CONSUMER_RECURSIVE=true
+      Environment=PAPERLESS_CONSUMER_SUBDIRS_AS_TAGS=true
+      Environment=PAPERLESS_CONSUMER_DELETE_DUPLICATES=true
       Environment=TZ=Europe/Paris
       DropCapability=all
       NoNewPrivileges=true
