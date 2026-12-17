@@ -58,7 +58,13 @@
 
     # Mirror the job state into the node-exporter textfile dir so
     # prometheus (textfile collector, 30 s scrape) exposes freshness.
-    # Atomic tmp+mv, 0644 for the collector.
+    # Atomic tmp+mv, 0644 for the collector. The gauge label is
+    # job_name, NOT job: prometheus reserves job/instance for the
+    # scrape (honor_labels=false) and silently renames a textfile
+    # `job` label to exported_job — found live 2026-12-17 when the
+    # backup_stale rule's {job="server-restic"} matcher matched zero
+    # series and the alert sat in noData. job_name survives ingestion
+    # verbatim, so the rule (and future dashboards) can match on it.
     write_metrics() {
       st=$(jq -r '.status // "unknown"' "$state" 2>/dev/null || echo unknown)
       last=$(jq -r '.last_success_ts // 0' "$state" 2>/dev/null || echo 0)
@@ -70,16 +76,16 @@
       {
         printf '# HELP homelab_backup_last_success_timestamp_seconds Unix ts of the last successful backup run.\n'
         printf '# TYPE homelab_backup_last_success_timestamp_seconds gauge\n'
-        printf 'homelab_backup_last_success_timestamp_seconds{job="%s"} %s\n' "$job" "$last"
+        printf 'homelab_backup_last_success_timestamp_seconds{job_name="%s"} %s\n' "$job" "$last"
         printf '# HELP homelab_backup_consecutive_failures Consecutive failed runs.\n'
         printf '# TYPE homelab_backup_consecutive_failures gauge\n'
-        printf 'homelab_backup_consecutive_failures{job="%s"} %s\n' "$job" "$cf"
+        printf 'homelab_backup_consecutive_failures{job_name="%s"} %s\n' "$job" "$cf"
         printf '# HELP homelab_backup_running 1 while the backup unit is running.\n'
         printf '# TYPE homelab_backup_running gauge\n'
-        printf 'homelab_backup_running{job="%s"} %s\n' "$job" "$running"
+        printf 'homelab_backup_running{job_name="%s"} %s\n' "$job" "$running"
         printf '# HELP homelab_backup_last_duration_seconds Wall-clock duration of the last finished run.\n'
         printf '# TYPE homelab_backup_last_duration_seconds gauge\n'
-        printf 'homelab_backup_last_duration_seconds{job="%s"} %s\n' "$job" "$dur"
+        printf 'homelab_backup_last_duration_seconds{job_name="%s"} %s\n' "$job" "$dur"
       } > "$tmp"
       chmod 0644 "$tmp"
       mv "$tmp" /run/node-exporter/backup.prom

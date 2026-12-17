@@ -174,7 +174,7 @@ in {
                 # absent-series case boots straight to Alerting
                 # (noDataState), which is what backup-metrics-emit
                 # (restic-backup.nix) exists to prevent.
-                (alert "backup_stale" "Server backup stale" "time() - homelab_backup_last_success_timestamp_seconds{job=\"server-restic\"}" 777600)
+                (alert "backup_stale" "Server backup stale" "time() - homelab_backup_last_success_timestamp_seconds{job_name=\"server-restic\"}" 777600)
               ];
             }
           ];
