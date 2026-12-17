@@ -152,13 +152,17 @@ branch; this is the live half.
    must be empty and the file count 21. (Both trees are `paperless:media`;
    `cp -a` preserves it. The in-container path is unchanged, and the DB
    stores no absolute paths, so paperless sees nothing but its own files.)
-3. **Switch**: `make server-switch` — paperless starts on the new mounts;
+3. **Switch**: `make server-switch` from the `vibe/retire-media` checkout
+   (the Makefile deploys the flake of the directory you run it in) —
    jellyfin starts without the music bind; the staging job now targets
-   `/persist/paperless/consume`.
+   `/persist/paperless/consume`. A hand-stopped unit stays stopped
+   through a switch, so restart paperless explicitly:
+   `ssh -t server sudo systemctl start paperless.service`
 4. **Migrate the done-list keys** (basename → relative path, so already
    consumed `00_INBOX/paperless` files are not re-staged):
-   `sudo sed -i 's#^#00_INBOX/paperless/#' /persist/var/lib/drive-ingest/paperless-done`
-   (idempotence: only run once, before the timer's next run — `sudo systemctl start paperless-drive-ingest.timer`).
+   `ssh -t server sudo sed -i 's#^#00_INBOX/paperless/#' /persist/var/lib/drive-ingest/paperless-done`
+   (only run once, before the timer's next run), then
+   `ssh -t server sudo systemctl start paperless-drive-ingest.timer`.
 5. **Bulk ingest** — the first run stages the whole document corpus
    (~320 files / ~650M across the JD areas; app areas excluded).
    Expect **2–4 h of CPU OCR**; monitor the paperless task queue / load.
