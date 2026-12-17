@@ -10,7 +10,7 @@ ingest step anymore. Wiring: [drive-ingest.nix](../modules/server/drive-ingest.n
 
 | App | Mount (`/srv/sync/*` bind view of the mirror) | In-container path (unchanged) | New content appears |
 |-----|---------------------------------------------|-------------------------------|---------------------|
-| immich external library | `~/Sync/80_PHOTOS`, `81_VIDEO` | `/media/pictures`, `/media/videos` | on library scan (enable the library's watch for near-real-time) |
+| immich external library | `~/Sync/80_PHOTOS`, `81_VIDEO` | `/media/pictures`, `/media/videos` | on library scan — the watch is load-bearing for the phone pipeline (§ below) |
 | jellyfin | `~/Sync/81_VIDEO` | `/media/videos` | on library scan |
 | bookorbit | `~/Sync/83_BOOKS` | `/books` | on app scan |
 | paperless | staged from the whole `~/Sync` JD tree | consume dir (`/persist/paperless/consume`) | ≤ 5 min (copy-job timer) |
@@ -56,6 +56,57 @@ automatically — add future app areas to the prune list in
 [drive-ingest.nix](../modules/server/drive-ingest.nix). Only paperless
 formats are staged (pdf, png, jpg, jpeg, tif, tiff, webp, gif) — docx/md
 etc. can't be consumed and are never staged.
+
+## Phone photos — the upload library is retired (2026-12-17)
+
+Decision (TODO backup item): immich is a **view** of the drive, never an
+owner of originals. The one exception — the mobile app's auto-upload
+library (`/persist/immich/library/upload`, 630 files / 2.0G,
+restic-only) — is retired: the Filen phone app's camera backup becomes
+the arrival path, exactly like every other drive area. No `.nix`
+changed; this is a pipeline decision plus a one-time migration.
+
+```
+phone camera → Filen app camera backup → 80_PHOTOS/DCIM → mirror →
+immich external-library import
+```
+
+`80_PHOTOS/DCIM` is flat camera filenames (`IMG_…`, `VID_…`) — the
+existing convention, so the backup drops straight in. Deletion semantics
+inherit the library design: delete on the drive → the asset goes offline
+on the next scan; delete in immich → nothing (the drive is canonical).
+
+**The library watch is load-bearing now** — without it, phone photos
+appear in immich only on manual scans. Enable it once (UI: Libraries →
+the external library → enable watch; scripted: the library update API);
+inotify reaches the container through the ro binds (same inodes). On the
+phone: Filen camera backup on, immich app auto-upload off (the app
+keeps its viewer role).
+
+### Migration of the 630 existing uploads (2.0G)
+
+Chosen path: **the Filen app does it** — the first camera backup uploads
+the existing roll, which contains the same photos, so no export job is
+needed.
+
+1. Enable the library watch (above); phone: camera backup on, immich
+   auto-upload off.
+2. Let the roll arrive in `80_PHOTOS/DCIM` (mirror + cloud) and import
+   via the watch; spot-check a few photos in the timeline.
+3. Delete the 630 upload-library copies in immich — they are now
+   duplicates of the external imports (select-all of the upload library
+   in the app, or `DELETE /api/assets` with the non-external asset IDs),
+   then **empty the trash** so the originals leave
+   `/persist/immich/library/upload`. The upload dir ends empty; immich
+   owns nothing.
+4. Verify: timeline continuous (same photos, now external), the upload
+   dir is empty, the restic set is unchanged (the upload tree simply
+   drains to zero).
+
+Fallback if the Filen app only backs up *new* media: a one-time API
+export session (enumerate non-external assets → download originals →
+upload to `80_PHOTOS/DCIM`) — a throwaway script, deliberately not kept
+in the repo.
 
 ## Post-switch notes (2026-12-13)
 
