@@ -1,6 +1,8 @@
 {config, ...}: {
   sops = {
-    # Quadlet units are generated at runtime; restart them manually after switching.
+    # The quadlet-nix config-hash drop-in restarts the units when the
+    # .container TEXT changes, but not when these secret templates change —
+    # restart bookorbit{,-db} manually after switching secrets.
     secrets = {
       "bookorbit-db-password" = {};
       "bookorbit-jwt-secret" = {};
