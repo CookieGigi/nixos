@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import "../components"
 import "../theme"
 import "../services"
@@ -321,10 +322,35 @@ PopupBase {
         }
 
         // ═══ Backup ═══
-        StyledText {
-            text: "BACKUP"
-            styledColor: Theme.accentColor
-            styledBold: true
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            StyledText {
+                text: "BACKUP"
+                styledColor: Theme.accentColor
+                styledBold: true
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Button {
+                id: backupButton
+
+                implicitWidth: 110
+                implicitHeight: 30
+                enabled: BackupStatus.restic.status !== "running"
+                opacity: enabled ? 1.0 : 0.5
+                onClicked: Quickshell.execDetached(["systemctl", "--user", "start", "--no-block", "restic-backup.service"])
+
+                StyledText {
+                    anchors.centerIn: parent
+                    text: backupButton.enabled ? "Run file sync" : "Running…"
+                    styledColor: !backupButton.enabled ? Theme.overlay0 : backupButton.isHover ? Theme.accentColor : Theme.text
+                }
+            }
         }
 
         ColumnLayout {
