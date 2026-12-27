@@ -10,13 +10,8 @@ Scope {
     property string currentText: ""
     property bool unlockInProgress: false
     property bool showFailure: false
-    property bool promptVisible: false
 
     onCurrentTextChanged: showFailure = false
-
-    function revealPrompt() {
-        promptVisible = true;
-    }
 
     function tryUnlock() {
         if (currentText === "")
@@ -29,8 +24,8 @@ Scope {
     PamContext {
         id: pam
 
-        configDirectory: "pam"
-        config: "password.conf"
+        configDirectory: "/etc/pam.d"
+        config: "quickshell"
 
         onPamMessage: {
             if (this.responseRequired) {

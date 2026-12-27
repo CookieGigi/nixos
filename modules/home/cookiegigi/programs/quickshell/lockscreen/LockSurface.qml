@@ -6,8 +6,11 @@ import Quickshell.Io
 import "components"
 import "theme"
 
+// Fullscreen lockscreen using the same wallpaper, clock, and centered card
+// layout as the greeter, without instantiating the bar or its widgets.
 Rectangle {
     id: root
+
     required property var context
     required property var screen
 
@@ -17,13 +20,13 @@ Rectangle {
 
     Process {
         id: powerOffProc
-        command: ["niri", "msg", "action", "power-off-monitors"]
+        command: ["@niri@", "msg", "action", "power-off-monitors"]
         onExited: root.monitorsOff = true
     }
 
     Process {
         id: powerOnProc
-        command: ["niri", "msg", "action", "power-on-monitors"]
+        command: ["@niri@", "msg", "action", "power-on-monitors"]
         onExited: root.monitorsOff = false
     }
 
@@ -40,19 +43,23 @@ Rectangle {
         }
     }
 
-    function registerActivity(showPrompt) {
+    function registerActivity() {
         inactivityTimer.restart();
         if (root.monitorsOff) {
             powerOnProc.running = false;
             powerOnProc.running = true;
         }
-        if (showPrompt)
-            context.revealPrompt();
+    }
+
+    SystemClock {
+        id: clock
+        precision: SystemClock.Seconds
     }
 
     Image {
         anchors.fill: parent
-        source: "file:///home/cookiegigi/nixos/modules/home/cookiegigi/wallpapers/voyager-4.jpg"
+        // Bundled into the lockscreen config by quickshell/default.nix.
+        source: "wallpaper.jpg"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
@@ -63,64 +70,60 @@ Rectangle {
         color: "#40000000"
     }
 
-    // Actual quickshell bar (visual), with all interactions disabled.
-    LockBar {
-        id: lockBar
-        screen: root.screen
+    ColumnLayout {
         anchors {
             top: parent.top
-            left: parent.left
-            right: parent.right
+            topMargin: 64
+            horizontalCenter: parent.horizontalCenter
+        }
+        spacing: 8
+
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Qt.formatDateTime(clock.date, "hh:mm")
+            styledSize: 72
+            styledBold: true
+        }
+
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Qt.formatDateTime(clock.date, "dddd d MMMM")
+            styledSize: 20
+            styledColor: Theme.subtext1
         }
     }
 
-    MouseArea {
-        anchors.fill: lockBar
-        acceptedButtons: Qt.AllButtons
-        hoverEnabled: false
-        onPressed: root.registerActivity(true)
-        onClicked: root.registerActivity(true)
-        onWheel: root.registerActivity(true)
-    }
+    Rectangle {
+        id: card
+        anchors.centerIn: parent
+        width: cardColumn.implicitWidth + 48
+        height: cardColumn.implicitHeight + 48
+        radius: 12
+        color: Theme.containerAlpha
+        border.width: 1
+        border.color: root.context.showFailure ? Theme.red : Theme.popupBorder
 
-    // Password prompt popup below the "Locked" title, styled like PopupBase/PopupShell.
-    Item {
-        id: promptPopup
-        visible: context.promptVisible
-        z: 20
-        width: popupContent.implicitWidth
-        height: popupContent.implicitHeight
+        ColumnLayout {
+            id: cardColumn
+            anchors.centerIn: parent
+            spacing: 12
 
-        readonly property point anchorPos: {
-            const item = lockBar.lockTitleItem;
-            if (!item)
-                return Qt.point((root.width - width) / 2, lockBar.height + 15);
-            // establish dependencies
-            void item.x;
-            void item.y;
-            void item.width;
-            const p = item.mapToItem(root, 0, 0);
-            return Qt.point(p.x + item.width / 2 - width / 2, p.y + item.height + 15);
-        }
-        x: Math.max(8, Math.min(root.width - width - 8, anchorPos.x))
-        y: anchorPos.y
-
-        PopupShell {
-            id: popupContent
-            implicitWidth: promptColumn.implicitWidth + 32
-            implicitHeight: promptColumn.implicitHeight + 32
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                text: "Welcome back"
+                styledSize: 18
+                styledBold: true
+            }
 
             ColumnLayout {
-                id: promptColumn
-                anchors.centerIn: parent
-                spacing: 12
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 4
 
-                Text {
+                StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: "Enter password"
-                    color: Theme.text
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.pixelSize
+                    text: "Password"
+                    styledSize: 12
+                    styledColor: Theme.subtext0
                 }
 
                 TextField {
@@ -128,58 +131,71 @@ Rectangle {
                     Layout.alignment: Qt.AlignHCenter
                     implicitWidth: 320
                     padding: 10
-                    focus: context.promptVisible
-                    enabled: !context.unlockInProgress
+                    enabled: !root.context.unlockInProgress
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData
                     color: Theme.text
                     placeholderTextColor: Theme.subtext0
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.pixelSize
-
+                    font {
+                        family: Theme.fontFamily
+                        pixelSize: Theme.pixelSize
+                    }
                     background: Rectangle {
                         color: Theme.surface0
                         radius: 6
-                        border.color: context.showFailure ? Theme.red : (passwordBox.activeFocus ? Theme.teal : Theme.surface1)
+                        border.color: root.context.showFailure ? Theme.red : (passwordBox.activeFocus ? Theme.teal : Theme.surface1)
                         border.width: 1
                     }
-
-                    onTextChanged: context.currentText = text
-                    onAccepted: context.tryUnlock()
+                    onTextEdited: root.context.currentText = text
+                    onAccepted: root.context.tryUnlock()
 
                     Connections {
-                        target: context
+                        target: root.context
                         function onCurrentTextChanged() {
-                            passwordBox.text = context.currentText;
+                            passwordBox.text = root.context.currentText;
                         }
-                        function onPromptVisibleChanged() {
-                            if (context.promptVisible)
+                        function onShowFailureChanged() {
+                            if (root.context.showFailure)
                                 passwordBox.forceActiveFocus();
                         }
                     }
                 }
+            }
 
-                // Unlock via Enter (TextField.onAccepted)
+            StyledText {
+                Layout.alignment: Qt.AlignHCenter
+                visible: root.context.showFailure
+                text: "Authentication failed"
+                styledColor: Theme.red
             }
         }
     }
 
-    // Catch activity anywhere else.
     MouseArea {
         anchors.fill: parent
-        z: -1
         acceptedButtons: Qt.AllButtons
-        hoverEnabled: false
-        onPressed: root.registerActivity(true)
-        onClicked: root.registerActivity(true)
-        onWheel: root.registerActivity(true)
+        onPressed: {
+            root.registerActivity();
+            passwordBox.forceActiveFocus();
+        }
+        onWheel: {
+            root.registerActivity();
+            passwordBox.forceActiveFocus();
+        }
+        z: -1
     }
 
     Keys.onPressed: event => {
-        root.registerActivity(true);
+        root.registerActivity();
+        if (!root.context.unlockInProgress)
+            passwordBox.forceActiveFocus();
         event.accepted = false;
     }
 
     focus: true
-    Component.onCompleted: forceActiveFocus()
+    Component.onCompleted: {
+        forceActiveFocus();
+        if (root.screen && root.screen.primary)
+            passwordBox.forceActiveFocus();
+    }
 }

@@ -40,18 +40,19 @@ in {
       recursive = true;
     };
 
-    # Lockscreen config with full quickshell modules/widgets available,
+    # Login-style lockscreen without the bar or its child processes,
     # launched with `qs -n -c lockscreen`.
     "quickshell/lockscreen" = {
       source = pkgs.runCommand "quickshell-lockscreen" {} ''
-        mkdir -p $out/pam
+        mkdir -p $out
         cp -r ${configuredSource}/* $out/
         chmod -R u+w $out
         cp ${./lockscreen/shell.qml} $out/shell.qml
         cp ${./lockscreen/LockContext.qml} $out/LockContext.qml
         cp ${./lockscreen/LockSurface.qml} $out/LockSurface.qml
-        cp ${./lockscreen/LockBar.qml} $out/LockBar.qml
-        cp ${./lockscreen/pam/password.conf} $out/pam/password.conf
+        cp ${../../wallpapers/voyager-4.jpg} $out/wallpaper.jpg
+        substituteInPlace $out/LockSurface.qml \
+          --replace-fail '"@niri@"' '"${pkgs.niri}/bin/niri"'
       '';
       recursive = true;
     };
