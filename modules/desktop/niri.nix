@@ -14,4 +14,11 @@
   environment.systemPackages = [
     pkgs.catppuccin-cursors.macchiatoTeal
   ];
+
+  # System PAM service for the Quickshell lockscreen. Using /etc/pam.d
+  # avoids probing for a missing `other` fallback in a custom PAM directory.
+  security.pam.services.quickshell.text = ''
+    auth sufficient pam_unix.so likeauth try_first_pass
+    auth required pam_deny.so
+  '';
 }
