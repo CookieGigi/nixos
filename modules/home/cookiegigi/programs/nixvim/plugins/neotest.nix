@@ -31,6 +31,12 @@ _: {
       action = "<cmd>lua require('neotest').run.run({ vim.fn.getcwd(), extra_args = { '-m', 'not integration' } })<CR>";
     }
     {
+      key = "<leader>tA";
+      mode = "n";
+      options.desc = "Run all tests (including integration)";
+      action = "<cmd>lua require('neotest').run.run({ vim.fn.getcwd() , extra_args = { '-m', 'not integration' }})<CR>";
+    }
+    {
       key = "<leader>tr";
       mode = "n";
       options.desc = "Run last test";
