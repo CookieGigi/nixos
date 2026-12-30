@@ -29,31 +29,9 @@ PopupBase {
     }
 
     // ── Formatting / coloring helpers ─────────────────────────
-    function fmtBytes(b: real): string {
-        if (!(b >= 0))
-            return "…";
-        const g = 1024 * 1024 * 1024;
-        if (b >= g * 1024)
-            return (b / (g * 1024)).toFixed(1) + " TB";
-        if (b >= g)
-            return (b / g).toFixed(1) + " GB";
-        if (b >= g / 1024)
-            return (b / (g / 1024)).toFixed(1) + " MB";
-        return Math.round(b / 1024) + " KiB";
-    }
-
-    function fmtAge(s: real): string {
-        if (!(s >= 0))
-            return "never";
-        if (s < 60)
-            return Math.floor(s) + "s ago";
-        if (s < 3600)
-            return Math.floor(s / 60) + " min ago";
-        if (s < 86400)
-            return Math.floor(s / 3600) + " h ago";
-        return Math.floor(s / 86400) + " d ago";
-    }
-
+    // fmtBytes / fmtAge / usageColor / tempColor live in
+    // services/FormatUtils.qml (shared with the local dashboard).
+    // Domain-specific helpers stay here.
     function fmtUptime(s: real): string {
         if (!(s > 0))
             return "—";
@@ -65,16 +43,6 @@ PopupBase {
         if (h > 0)
             return h + "h " + m + "m";
         return m + "m";
-    }
-
-    function usageColor(ratio: real): color {
-        return ratio >= 0.85 ? Theme.red : ratio >= 0.6 ? Theme.yellow : Theme.teal;
-    }
-
-    function tempColor(c: real): color {
-        if (!(c >= 0))
-            return Theme.overlay0;
-        return c >= 90 ? Theme.red : c >= 70 ? Theme.peach : c >= 55 ? Theme.yellow : Theme.green;
     }
 
     function svcColor(state: string): color {
@@ -145,7 +113,7 @@ PopupBase {
             }
 
             StyledText {
-                text: root.fmtAge(ServerStatus.pingedAtS - ServerStatus.lastSeenS)
+                text: FormatUtils.fmtAge(ServerStatus.pingedAtS - ServerStatus.lastSeenS)
                 styledColor: Theme.overlay1
             }
         }
@@ -207,7 +175,7 @@ PopupBase {
             label: "Load"
             ratio: ServerStatus.cores > 0 && isFinite(ServerStatus.load1) ? ServerStatus.load1 / ServerStatus.cores : -1
             value: ServerStatus.sshOk && isFinite(ServerStatus.load1) ? ServerStatus.load1.toFixed(2) + " · " + ServerStatus.load5.toFixed(2) : "—"
-            fillColor: root.usageColor(ServerStatus.cores > 0 ? ServerStatus.load1 / ServerStatus.cores : -1)
+            fillColor: FormatUtils.usageColor(ServerStatus.cores > 0 ? ServerStatus.load1 / ServerStatus.cores : -1)
         }
 
         // ═══ Remote sections (need the ssh metrics source alive) ═══
@@ -227,50 +195,50 @@ PopupBase {
                 label: "CPU"
                 ratio: ServerStatus.cpuPercent / 100
                 value: ServerStatus.cpuPercent >= 0 ? Math.round(ServerStatus.cpuPercent) + "%" : "…"
-                fillColor: root.usageColor(ServerStatus.cpuPercent / 100)
+                fillColor: FormatUtils.usageColor(ServerStatus.cpuPercent / 100)
             }
 
             MetricRow {
                 label: "RAM"
                 ratio: ServerStatus.ramPercent / 100
-                value: ServerStatus.ramPercent >= 0 ? root.fmtBytes(ServerStatus.ramUsedBytes) + " / " + root.fmtBytes(ServerStatus.ramTotalBytes) : "…"
-                fillColor: root.usageColor(ServerStatus.ramPercent / 100)
+                value: ServerStatus.ramPercent >= 0 ? FormatUtils.fmtBytes(ServerStatus.ramUsedBytes) + " / " + FormatUtils.fmtBytes(ServerStatus.ramTotalBytes) : "…"
+                fillColor: FormatUtils.usageColor(ServerStatus.ramPercent / 100)
             }
 
             MetricRow {
                 visible: ServerStatus.swapTotalBytes > 0
                 label: "Swap"
                 ratio: ServerStatus.swapPercent / 100
-                value: root.fmtBytes(ServerStatus.swapUsedBytes) + " / " + root.fmtBytes(ServerStatus.swapTotalBytes)
-                fillColor: root.usageColor(ServerStatus.swapPercent / 100)
+                value: FormatUtils.fmtBytes(ServerStatus.swapUsedBytes) + " / " + FormatUtils.fmtBytes(ServerStatus.swapTotalBytes)
+                fillColor: FormatUtils.usageColor(ServerStatus.swapPercent / 100)
             }
 
             MetricRow {
                 label: "CPU temp"
                 ratio: ServerStatus.cpuTempC >= 0 ? ServerStatus.cpuTempC / 100 : -1
                 value: ServerStatus.cpuTempC >= 0 ? Math.round(ServerStatus.cpuTempC) + "°C" : "—"
-                fillColor: root.tempColor(ServerStatus.cpuTempC)
+                fillColor: FormatUtils.tempColor(ServerStatus.cpuTempC)
             }
 
             MetricRow {
                 label: "NVMe temp"
                 ratio: ServerStatus.nvmeTempC >= 0 ? ServerStatus.nvmeTempC / 100 : -1
                 value: ServerStatus.nvmeTempC >= 0 ? Math.round(ServerStatus.nvmeTempC) + "°C" : "—"
-                fillColor: root.tempColor(ServerStatus.nvmeTempC)
+                fillColor: FormatUtils.tempColor(ServerStatus.nvmeTempC)
             }
 
             MetricRow {
                 label: "GPU"
                 ratio: ServerStatus.gpuAvailable ? ServerStatus.gpuUtilPercent / 100 : -1
                 value: ServerStatus.gpuAvailable ? Math.round(ServerStatus.gpuUtilPercent) + "% · " + Math.round(ServerStatus.gpuTempC) + "°C" : "—"
-                fillColor: root.usageColor(ServerStatus.gpuUtilPercent / 100)
+                fillColor: FormatUtils.usageColor(ServerStatus.gpuUtilPercent / 100)
             }
 
             MetricRow {
                 label: "VRAM"
                 ratio: ServerStatus.gpuMemTotalMb > 0 ? ServerStatus.gpuMemUsedMb / ServerStatus.gpuMemTotalMb : -1
                 value: ServerStatus.gpuAvailable ? Math.round(ServerStatus.gpuMemUsedMb) + " / " + Math.round(ServerStatus.gpuMemTotalMb) + " MiB" : "—"
-                fillColor: root.usageColor(ServerStatus.gpuMemTotalMb > 0 ? ServerStatus.gpuMemUsedMb / ServerStatus.gpuMemTotalMb : -1)
+                fillColor: FormatUtils.usageColor(ServerStatus.gpuMemTotalMb > 0 ? ServerStatus.gpuMemUsedMb / ServerStatus.gpuMemTotalMb : -1)
             }
 
             // ═══ Storage ═══
@@ -283,15 +251,15 @@ PopupBase {
             MetricRow {
                 label: "NVMe pool"
                 ratio: ServerStatus.nvmeBytes > 0 ? ServerStatus.nvmeUsed / ServerStatus.nvmeBytes : -1
-                value: ServerStatus.nvmeBytes > 0 ? root.fmtBytes(ServerStatus.nvmeUsed) + " / " + root.fmtBytes(ServerStatus.nvmeBytes) : "…"
-                fillColor: root.usageColor(ServerStatus.nvmeBytes > 0 ? ServerStatus.nvmeUsed / ServerStatus.nvmeBytes : -1)
+                value: ServerStatus.nvmeBytes > 0 ? FormatUtils.fmtBytes(ServerStatus.nvmeUsed) + " / " + FormatUtils.fmtBytes(ServerStatus.nvmeBytes) : "…"
+                fillColor: FormatUtils.usageColor(ServerStatus.nvmeBytes > 0 ? ServerStatus.nvmeUsed / ServerStatus.nvmeBytes : -1)
             }
 
             MetricRow {
                 label: "HDD pool"
                 ratio: ServerStatus.hddBytes > 0 ? ServerStatus.hddUsed / ServerStatus.hddBytes : -1
-                value: ServerStatus.hddBytes > 0 ? root.fmtBytes(ServerStatus.hddUsed) + " / " + root.fmtBytes(ServerStatus.hddBytes) : "…"
-                fillColor: root.usageColor(ServerStatus.hddBytes > 0 ? ServerStatus.hddUsed / ServerStatus.hddBytes : -1)
+                value: ServerStatus.hddBytes > 0 ? FormatUtils.fmtBytes(ServerStatus.hddUsed) + " / " + FormatUtils.fmtBytes(ServerStatus.hddBytes) : "…"
+                fillColor: FormatUtils.usageColor(ServerStatus.hddBytes > 0 ? ServerStatus.hddUsed / ServerStatus.hddBytes : -1)
             }
 
             // ═══ Services ═══

@@ -33,48 +33,9 @@ PopupBase {
     }
 
     // ── Formatting / coloring helpers ─────────────────────────
-    function fmtBytes(b: real): string {
-        if (!(b >= 0))
-            return "…";
-        const g = 1024 * 1024 * 1024;
-        if (b >= g * 1024)
-            return (b / (g * 1024)).toFixed(1) + " TB";
-        if (b >= g)
-            return (b / g).toFixed(1) + " GB";
-        if (b >= g / 1024)
-            return (b / (g / 1024)).toFixed(1) + " MB";
-        return Math.round(b / 1024) + " KiB";
-    }
-
-    function fmtAge(s: real): string {
-        if (!(s >= 0))
-            return "never";
-        if (s < 60)
-            return Math.floor(s) + "s ago";
-        if (s < 3600)
-            return Math.floor(s / 60) + " min ago";
-        if (s < 86400)
-            return Math.floor(s / 3600) + " h ago";
-        return Math.floor(s / 86400) + " d ago";
-    }
-
-    function fmtDuration(s: real): string {
-        if (!(s > 0))
-            return "";
-        const h = Math.floor(s / 3600);
-        const m = Math.floor((s % 3600) / 60);
-        return h > 0 ? h + "h " + m + "m" : m + "m";
-    }
-
-    function usageColor(ratio: real): color {
-        return ratio >= 0.85 ? Theme.red : ratio >= 0.6 ? Theme.yellow : Theme.teal;
-    }
-
-    function tempColor(c: real): color {
-        if (!(c >= 0))
-            return Theme.overlay0;
-        return c >= 90 ? Theme.red : c >= 70 ? Theme.peach : c >= 55 ? Theme.yellow : Theme.green;
-    }
+    // fmtBytes / fmtAge / fmtDuration / usageColor / tempColor live in
+    // services/FormatUtils.qml (shared with the server dashboard).
+    // Domain-specific helpers stay here.
 
     function jobStatusColor(status: string): color {
         switch (status) {
@@ -114,12 +75,12 @@ PopupBase {
         if (!job.status)
             return "no backup state recorded yet";
         const now = BackupStatus.polledAtS;
-        const since = job.last_success_ts ? fmtAge(now - job.last_success_ts) : "never";
+        const since = job.last_success_ts ? FormatUtils.fmtAge(now - job.last_success_ts) : "never";
         switch (job.status) {
         case "running":
-            return "in progress · started " + (job.started_at ? fmtAge(now - job.started_at) : "?");
+            return "in progress · started " + (job.started_at ? FormatUtils.fmtAge(now - job.started_at) : "?");
         case "ok":
-            return "done · " + fmtDuration(job.duration_s) + " · last success " + since;
+            return "done · " + FormatUtils.fmtDuration(job.duration_s) + " · last success " + since;
         case "warn":
             return "done with warnings · last success " + since;
         case "fail":
@@ -135,7 +96,7 @@ PopupBase {
     function scanSuffix(scanning: bool, measuredAt: real): string {
         if (scanning)
             return " · measuring…";
-        return " · " + fmtAge((StorageStatus.nowMs - measuredAt) / 1000);
+        return " · " + FormatUtils.fmtAge((StorageStatus.nowMs - measuredAt) / 1000);
     }
 
     content: ColumnLayout {
@@ -163,15 +124,15 @@ PopupBase {
             label: "CPU"
             ratio: SystemStatus.cpuPercent / 100
             value: SystemStatus.cpuPercent >= 0 ? Math.round(SystemStatus.cpuPercent) + "%" : "…"
-            fillColor: root.usageColor(SystemStatus.cpuPercent / 100)
+            fillColor: FormatUtils.usageColor(SystemStatus.cpuPercent / 100)
         }
 
         MetricRow {
             icon: ""
             label: "RAM"
             ratio: SystemStatus.ramPercent / 100
-            value: SystemStatus.ramPercent >= 0 ? root.fmtBytes(SystemStatus.ramUsedBytes) + " / " + root.fmtBytes(SystemStatus.ramTotalBytes) : "…"
-            fillColor: root.usageColor(SystemStatus.ramPercent / 100)
+            value: SystemStatus.ramPercent >= 0 ? FormatUtils.fmtBytes(SystemStatus.ramUsedBytes) + " / " + FormatUtils.fmtBytes(SystemStatus.ramTotalBytes) : "…"
+            fillColor: FormatUtils.usageColor(SystemStatus.ramPercent / 100)
         }
 
         MetricRow {
@@ -179,8 +140,8 @@ PopupBase {
             icon: ""
             label: "Swap"
             ratio: SystemStatus.swapPercent / 100
-            value: root.fmtBytes(SystemStatus.swapUsedBytes) + " / " + root.fmtBytes(SystemStatus.swapTotalBytes)
-            fillColor: root.usageColor(SystemStatus.swapPercent / 100)
+            value: FormatUtils.fmtBytes(SystemStatus.swapUsedBytes) + " / " + FormatUtils.fmtBytes(SystemStatus.swapTotalBytes)
+            fillColor: FormatUtils.usageColor(SystemStatus.swapPercent / 100)
         }
 
         MetricRow {
@@ -188,7 +149,7 @@ PopupBase {
             label: "dGPU"
             ratio: SystemStatus.dgpuAvailable ? SystemStatus.dgpuUtilPercent / 100 : -1
             value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuUtilPercent) + "% · " + Math.round(SystemStatus.dgpuTempC) + "°C" : "—"
-            fillColor: root.usageColor(SystemStatus.dgpuUtilPercent / 100)
+            fillColor: FormatUtils.usageColor(SystemStatus.dgpuUtilPercent / 100)
         }
 
         MetricRow {
@@ -196,7 +157,7 @@ PopupBase {
             label: "VRAM"
             ratio: SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1
             value: SystemStatus.dgpuAvailable ? Math.round(SystemStatus.dgpuMemUsedMb) + " / " + Math.round(SystemStatus.dgpuMemTotalMb) + " MiB" : "—"
-            fillColor: root.usageColor(SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1)
+            fillColor: FormatUtils.usageColor(SystemStatus.dgpuMemTotalMb > 0 ? SystemStatus.dgpuMemUsedMb / SystemStatus.dgpuMemTotalMb : -1)
         }
 
         MetricRow {
@@ -204,7 +165,7 @@ PopupBase {
             label: "iGPU"
             ratio: SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1
             value: SystemStatus.igpuFreqMhz >= 0 ? SystemStatus.igpuFreqMhz + " / " + SystemStatus.igpuBoostMhz + " MHz" : "—"
-            fillColor: root.usageColor(SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1)
+            fillColor: FormatUtils.usageColor(SystemStatus.igpuBoostMhz > 0 ? SystemStatus.igpuFreqMhz / SystemStatus.igpuBoostMhz : -1)
         }
 
         MetricRow {
@@ -212,7 +173,7 @@ PopupBase {
             label: "CPU temp"
             ratio: SystemStatus.cpuTempC >= 0 ? SystemStatus.cpuTempC / 100 : -1
             value: SystemStatus.cpuTempC >= 0 ? Math.round(SystemStatus.cpuTempC) + "°C" : "—"
-            fillColor: root.tempColor(SystemStatus.cpuTempC)
+            fillColor: FormatUtils.tempColor(SystemStatus.cpuTempC)
         }
 
         MetricRow {
@@ -220,7 +181,7 @@ PopupBase {
             label: "NVMe temp"
             ratio: SystemStatus.nvmeTempC >= 0 ? SystemStatus.nvmeTempC / 100 : -1
             value: SystemStatus.nvmeTempC >= 0 ? Math.round(SystemStatus.nvmeTempC) + "°C" : "—"
-            fillColor: root.tempColor(SystemStatus.nvmeTempC)
+            fillColor: FormatUtils.tempColor(SystemStatus.nvmeTempC)
         }
 
         MetricRow {
@@ -286,39 +247,39 @@ PopupBase {
             icon: ""
             label: "Disk (btrfs)"
             ratio: StorageStatus.diskBytes > 0 ? StorageStatus.diskUsed / StorageStatus.diskBytes : -1
-            value: StorageStatus.diskBytes > 0 ? root.fmtBytes(StorageStatus.diskUsed) + " / " + root.fmtBytes(StorageStatus.diskBytes) : "…"
-            fillColor: root.usageColor(StorageStatus.diskBytes > 0 ? StorageStatus.diskUsed / StorageStatus.diskBytes : -1)
+            value: StorageStatus.diskBytes > 0 ? FormatUtils.fmtBytes(StorageStatus.diskUsed) + " / " + FormatUtils.fmtBytes(StorageStatus.diskBytes) : "…"
+            fillColor: FormatUtils.usageColor(StorageStatus.diskBytes > 0 ? StorageStatus.diskUsed / StorageStatus.diskBytes : -1)
         }
 
         MetricRow {
             icon: ""
             label: "Root tmpfs"
             ratio: StorageStatus.rootTmpfsBytes > 0 ? StorageStatus.rootTmpfsUsed / StorageStatus.rootTmpfsBytes : -1
-            value: StorageStatus.rootTmpfsBytes > 0 ? root.fmtBytes(StorageStatus.rootTmpfsUsed) + " / " + root.fmtBytes(StorageStatus.rootTmpfsBytes) : "…"
-            fillColor: root.usageColor(StorageStatus.rootTmpfsBytes > 0 ? StorageStatus.rootTmpfsUsed / StorageStatus.rootTmpfsBytes : -1)
+            value: StorageStatus.rootTmpfsBytes > 0 ? FormatUtils.fmtBytes(StorageStatus.rootTmpfsUsed) + " / " + FormatUtils.fmtBytes(StorageStatus.rootTmpfsBytes) : "…"
+            fillColor: FormatUtils.usageColor(StorageStatus.rootTmpfsBytes > 0 ? StorageStatus.rootTmpfsUsed / StorageStatus.rootTmpfsBytes : -1)
         }
 
         MetricRow {
             icon: ""
             label: "Persist"
             ratio: StorageStatus.persistBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.persistBytes / StorageStatus.diskBytes : -1
-            value: StorageStatus.persistBytes >= 0 ? root.fmtBytes(StorageStatus.persistBytes) + root.scanSuffix(StorageStatus.persistScanning, StorageStatus.persistMeasuredAt) : (StorageStatus.persistScanning ? "measuring…" : "not measured yet")
-            fillColor: root.usageColor(StorageStatus.persistBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.persistBytes / StorageStatus.diskBytes : -1)
+            value: StorageStatus.persistBytes >= 0 ? FormatUtils.fmtBytes(StorageStatus.persistBytes) + root.scanSuffix(StorageStatus.persistScanning, StorageStatus.persistMeasuredAt) : (StorageStatus.persistScanning ? "measuring…" : "not measured yet")
+            fillColor: FormatUtils.usageColor(StorageStatus.persistBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.persistBytes / StorageStatus.diskBytes : -1)
         }
 
         MetricRow {
             icon: ""
             label: "Home"
             ratio: StorageStatus.homeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.homeBytes / StorageStatus.diskBytes : -1
-            value: StorageStatus.homeBytes >= 0 ? root.fmtBytes(StorageStatus.homeBytes) + root.scanSuffix(StorageStatus.homeScanning, StorageStatus.homeMeasuredAt) : (StorageStatus.homeScanning ? "measuring…" : "not measured yet")
-            fillColor: root.usageColor(StorageStatus.homeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.homeBytes / StorageStatus.diskBytes : -1)
+            value: StorageStatus.homeBytes >= 0 ? FormatUtils.fmtBytes(StorageStatus.homeBytes) + root.scanSuffix(StorageStatus.homeScanning, StorageStatus.homeMeasuredAt) : (StorageStatus.homeScanning ? "measuring…" : "not measured yet")
+            fillColor: FormatUtils.usageColor(StorageStatus.homeBytes >= 0 && StorageStatus.diskBytes > 0 ? StorageStatus.homeBytes / StorageStatus.diskBytes : -1)
         }
 
         MetricRow {
             icon: ""
             label: "Nix store"
             ratio: -1
-            value: StorageStatus.storeLogicalBytes >= 0 ? root.fmtBytes(StorageStatus.storeLogicalBytes) + " · " + Math.round(StorageStatus.storePathCount / 1000) + "k paths" : "—"
+            value: StorageStatus.storeLogicalBytes >= 0 ? FormatUtils.fmtBytes(StorageStatus.storeLogicalBytes) + " · " + Math.round(StorageStatus.storePathCount / 1000) + "k paths" : "—"
         }
 
         // ═══ Backup ═══
@@ -441,7 +402,7 @@ PopupBase {
             StyledText {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                text: BackupStatus.freshness.alerting === true ? "freshness check alerting since " + root.fmtAge(BackupStatus.polledAtS - (BackupStatus.freshness.last_alert_ts || 0)) : "freshness check: backups fresh"
+                text: BackupStatus.freshness.alerting === true ? "freshness check alerting since " + FormatUtils.fmtAge(BackupStatus.polledAtS - (BackupStatus.freshness.last_alert_ts || 0)) : "freshness check: backups fresh"
                 styledColor: BackupStatus.freshness.alerting === true ? Theme.red : Theme.overlay1
             }
         }
