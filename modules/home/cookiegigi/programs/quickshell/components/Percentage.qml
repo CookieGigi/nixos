@@ -4,7 +4,9 @@ import "../theme"
 import "../components"
 
 // Pill containing an icon + percentage value.
-// Used by VolumeWidget and BatteryWidget.
+// Used by BrightnessWidget, NotificationWidget and TrayWidget (the audio
+// and battery widgets went icon-only / merged in the widget
+// regroupement).
 Pill {
     id: root
 

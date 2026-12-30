@@ -2,20 +2,31 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import "../components"
 import "../theme"
 import "../services"
 
-// Media popup: lists all active MPRIS players with full controls.
-// Volume per source, progress/seek, prev/next, loop/shuffle, album art.
+// Combined audio popup (merges the old MediaPopup + VolumePopup): lists
+// all active MPRIS players with full controls (per-source volume,
+// progress/seek, prev/next, loop/shuffle, album art), plus the output
+// volume slider + mute from the old VolumePopup as a bottom section.
 PopupBase {
     id: root
-    title: "Media"
-    popupId: "media"
+    title: "Audio"
+    popupId: "audio"
     popupWidth: 340
 
-    // Card height ~126px + 8px spacing between cards
-    implicitHeight: MprisService.activePlayers.length === 0 ? 80 : Math.min(3, MprisService.activePlayers.length) * 126 + (Math.min(3, MprisService.activePlayers.length) - 1) * 8 + 24
+    // Bind the default audio sink so volume/mute properties are available.
+    PwObjectTracker {
+        objects: [Pipewire.defaultAudioSink]
+    }
+
+    // Card height ~126px + 8px spacing between cards; the volume section
+    // (bottom) adds its own implicit height, then column spacing 8 and
+    // content margins 24.
+    readonly property int playerCardsHeight: MprisService.activePlayers.length === 0 ? 56 : Math.min(3, MprisService.activePlayers.length) * 126 + (Math.min(3, MprisService.activePlayers.length) - 1) * 8
+    implicitHeight: playerCardsHeight + volumeSection.implicitHeight + 8 + 24
 
     content: ColumnLayout {
         anchors {
@@ -348,6 +359,90 @@ PopupBase {
             }
 
             onEscapePressed: root.closePopup()
+        }
+
+        // ── Output volume (merged from the old VolumePopup) ──
+        ColumnLayout {
+            id: volumeSection
+            Layout.fillWidth: true
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                StyledText {
+                    text: "VOLUME"
+                    styledColor: Theme.accentColor
+                    styledBold: true
+                }
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                StyledText {
+                    text: Pipewire.defaultAudioSink?.audio.muted ? "muted" : Math.round((Pipewire.defaultAudioSink?.audio.volume ?? 0) * 100) + "%"
+                    styledColor: Theme.overlay1
+                }
+            }
+
+            // Volume slider track
+            Rectangle {
+                id: track
+                Layout.fillWidth: true
+                height: 20
+                radius: 10
+                color: Theme.surface0
+
+                Rectangle {
+                    id: fill
+                    anchors {
+                        left: parent.left
+                        top: parent.top
+                        bottom: parent.bottom
+                    }
+                    width: parent.width * Math.max(0, Math.min(1, Pipewire.defaultAudioSink?.audio.volume ?? 0))
+                    radius: 10
+                    color: Theme.accentColor
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: mouse => {
+                        const ratio = Math.max(0, Math.min(1, mouse.x / track.width));
+                        if (Pipewire.defaultAudioSink) {
+                            Pipewire.defaultAudioSink.audio.volume = ratio;
+                        }
+                    }
+                    onPositionChanged: mouse => {
+                        if (pressed && mouse.x >= 0 && mouse.x <= track.width) {
+                            const ratio = Math.max(0, Math.min(1, mouse.x / track.width));
+                            if (Pipewire.defaultAudioSink) {
+                                Pipewire.defaultAudioSink.audio.volume = ratio;
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button {
+                id: muteBtn
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 80
+                implicitHeight: 32
+                onClicked: {
+                    if (Pipewire.defaultAudioSink) {
+                        Pipewire.defaultAudioSink.audio.muted = !Pipewire.defaultAudioSink.audio.muted;
+                    }
+                }
+
+                StyledText {
+                    anchors.centerIn: parent
+                    text: Pipewire.defaultAudioSink?.audio.muted ? "Unmute" : "Mute"
+                    color: muteBtn.isHover ? Theme.accentColor : Theme.text
+                }
+            }
         }
     }
 

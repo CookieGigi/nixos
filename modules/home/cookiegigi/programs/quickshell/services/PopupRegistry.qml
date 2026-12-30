@@ -97,11 +97,13 @@ Singleton {
     function toggleCalendar(screen) {
         toggle(screen, "calendar");
     }
+    // Both audio IPC targets / keybinds (Mod+Shift+M, Mod+Shift+A) open
+    // the same combined audio popup.
     function toggleMedia(screen) {
-        toggle(screen, "media");
+        toggle(screen, "audio");
     }
     function toggleVolume(screen) {
-        toggle(screen, "volume");
+        toggle(screen, "audio");
     }
     function toggleBrightness(screen) {
         toggle(screen, "brightness");

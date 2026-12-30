@@ -108,26 +108,14 @@ Scope {
         }
 
         Component {
-            id: mediaPopupComponent
-            MediaPopup {}
+            id: audioPopupComponent
+            AudioPopup {}
         }
         PopupLoader {
-            id: mediaPopup
-            popupComponent: mediaPopupComponent
+            id: audioPopup
+            popupComponent: audioPopupComponent
             screen: modelData
-            anchorWidget: mediaWidget
-            alignment: "center"
-        }
-
-        Component {
-            id: volumePopupComponent
-            VolumePopup {}
-        }
-        PopupLoader {
-            id: volumePopup
-            popupComponent: volumePopupComponent
-            screen: modelData
-            anchorWidget: volumeWidget
+            anchorWidget: audioWidget
             alignment: "center"
         }
 
@@ -254,14 +242,12 @@ Scope {
                 Layout.preferredWidth: columnWidth
                 Layout.fillHeight: true
 
-                MediaWidget {
-                    id: mediaWidget
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    screen: modelData
-                }
-                VolumeWidget {
-                    id: volumeWidget
+                AudioWidget {
+                    id: audioWidget
+                    // Stretch only while a player is active, so the
+                    // now-playing title elides instead of pushing the
+                    // other pills out; content-width otherwise.
+                    Layout.fillWidth: audioWidget.playing
                     Layout.fillHeight: true
                     screen: modelData
                 }
@@ -306,8 +292,7 @@ Scope {
         PopupRegistry.register(modelData, "bluetooth", bluetoothMenu);
         PopupRegistry.register(modelData, "calendar", calendarPopup);
         PopupRegistry.register(modelData, "prayer", prayerPopup);
-        PopupRegistry.register(modelData, "media", mediaPopup);
-        PopupRegistry.register(modelData, "volume", volumePopup);
+        PopupRegistry.register(modelData, "audio", audioPopup);
         PopupRegistry.register(modelData, "brightness", brightnessPopup);
         PopupRegistry.register(modelData, "battery", batteryPopup);
         PopupRegistry.register(modelData, "notifications", notificationCenter);
