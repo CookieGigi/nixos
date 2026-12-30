@@ -39,7 +39,7 @@ Button {
 
         // ── Volume (always visible) ──
         Icon {
-            text: Pipewire.defaultAudioSink?.audio.muted ? "󰝟" : ""
+            text: Pipewire.defaultAudioSink?.audio.muted ? "󰝟" : ""
         }
 
         StyledText {

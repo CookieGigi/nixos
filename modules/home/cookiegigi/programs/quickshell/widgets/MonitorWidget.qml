@@ -22,7 +22,7 @@ Button {
     Icon {
         id: iconText
         anchors.centerIn: parent
-        text: ""
+        text: ""
         accentColor: root.isHover ? Theme.accentColor : Theme.text
     }
 

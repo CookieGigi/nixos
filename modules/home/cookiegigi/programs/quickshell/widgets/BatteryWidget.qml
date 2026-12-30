@@ -32,38 +32,38 @@ Button {
 
     function update(): void {
         if (!BatteryStatus.ready) {
-            root.icon = "";
+            root.icon = "";
             root.stateColor = Theme.overlay0;
             return;
         }
 
         if (isNaN(BatteryStatus.percentage) || BatteryStatus.percentage < 0) {
-            root.icon = "";
+            root.icon = "";
             root.stateColor = Theme.red;
             return;
         }
 
         if (BatteryStatus.full) {
-            root.icon = "";
+            root.icon = "";
             root.stateColor = Theme.green;
         } else if (BatteryStatus.charging) {
-            root.icon = "";
+            root.icon = "";
             root.stateColor = Theme.text;
         } else {
             if (BatteryStatus.percentage <= 10) {
-                root.icon = "";
+                root.icon = "";
                 root.stateColor = Theme.red;
             } else if (BatteryStatus.percentage <= 25) {
-                root.icon = "";
+                root.icon = "";
                 root.stateColor = Theme.peach;
             } else if (BatteryStatus.percentage <= 50) {
-                root.icon = "";
+                root.icon = "";
                 root.stateColor = Theme.yellow;
             } else if (BatteryStatus.percentage <= 75) {
-                root.icon = "";
+                root.icon = "";
                 root.stateColor = Theme.teal;
             } else {
-                root.icon = "";
+                root.icon = "";
                 root.stateColor = Theme.teal;
             }
         }
