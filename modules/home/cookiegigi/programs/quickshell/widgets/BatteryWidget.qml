@@ -1,18 +1,25 @@
 import QtQuick
-import Quickshell
 import "../theme"
 import "../components"
 import "../services"
 
-// Battery widget: shows battery level and charging state.
-// Polls every 5s as a fallback when UPower displayDevice is stale.
-Percentage {
+// Battery widget: icon-only pill, color-coded by charge level (discrete
+// steps matching the battery icons — a continuous gradient would read
+// worse at a glance). The percentage text left the bar; details stay in
+// the battery popup (click). The icon keeps its state color even on
+// hover: the color IS the charge-level information.
+Button {
     id: root
 
     property var screen: null
 
-    Connections {
+    property string icon: ""
+    property color stateColor: Theme.text
 
+    implicitHeight: iconText.implicitHeight + Theme.paddingV * 2
+    implicitWidth: iconText.implicitWidth + Theme.paddingH * 2
+
+    Connections {
         target: BatteryStatus
         function onUpdated(): void {
             root.update();
@@ -25,45 +32,48 @@ Percentage {
 
     function update(): void {
         if (!BatteryStatus.ready) {
-            root.icon = "";
-            root.value = "?%";
+            root.icon = "";
+            root.stateColor = Theme.overlay0;
             return;
         }
 
         if (isNaN(BatteryStatus.percentage) || BatteryStatus.percentage < 0) {
-            root.icon = "";
-            root.value = "?%";
-            root.accentColor = Theme.red;
+            root.icon = "";
+            root.stateColor = Theme.red;
             return;
         }
 
         if (BatteryStatus.full) {
-            root.icon = "";
-            root.value = "Full";
-            root.accentColor = Theme.green;
+            root.icon = "";
+            root.stateColor = Theme.green;
         } else if (BatteryStatus.charging) {
-            root.icon = "";
-            root.value = BatteryStatus.percentage + "%";
-            root.accentColor = Theme.text;
+            root.icon = "";
+            root.stateColor = Theme.text;
         } else {
             if (BatteryStatus.percentage <= 10) {
-                root.icon = "";
-                root.accentColor = Theme.red;
+                root.icon = "";
+                root.stateColor = Theme.red;
             } else if (BatteryStatus.percentage <= 25) {
-                root.icon = "";
-                root.accentColor = Theme.peach;
+                root.icon = "";
+                root.stateColor = Theme.peach;
             } else if (BatteryStatus.percentage <= 50) {
-                root.icon = "";
-                root.accentColor = Theme.yellow;
+                root.icon = "";
+                root.stateColor = Theme.yellow;
             } else if (BatteryStatus.percentage <= 75) {
-                root.icon = "";
-                root.accentColor = Theme.teal;
+                root.icon = "";
+                root.stateColor = Theme.teal;
             } else {
-                root.icon = "";
-                root.accentColor = Theme.teal;
+                root.icon = "";
+                root.stateColor = Theme.teal;
             }
-            root.value = BatteryStatus.percentage + "%";
         }
+    }
+
+    Icon {
+        id: iconText
+        anchors.centerIn: parent
+        text: root.icon
+        accentColor: root.stateColor
     }
 
     onClicked: {
