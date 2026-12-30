@@ -1,6 +1,8 @@
 {config, ...}: {
   sops = {
-    # Quadlet units are generated at runtime; restart them manually after switching.
+    # The quadlet-nix config-hash drop-in restarts the units when the
+    # .container TEXT changes, but not when these secret templates change —
+    # restart paperless{,-db,-broker} manually after switching secrets.
     secrets = {
       "paperless-db-password".sopsFile = ../../../../secrets/paperless.yaml;
       "paperless-secret-key".sopsFile = ../../../../secrets/paperless.yaml;

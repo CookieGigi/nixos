@@ -1,6 +1,6 @@
 {
   imports = [
-    ./containers.nix
+    ./container.nix
     ./filesystem.nix
     ./sops.nix
     ./users.nix
