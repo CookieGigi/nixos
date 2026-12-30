@@ -14,6 +14,14 @@
   networking.hostName = "xps";
   networking.domain = "cookiegigi.com";
 
+  # trusted-users is a distinct daemon authorization from sudo: trusted
+  # users can create unsigned store objects (root-equivalent). Keep it
+  # root-only on the desktop so sudo remains the single admin boundary.
+  # The server keeps @wheel (see hosts/server/configuration.nix) because
+  # make server-switch copies the closure as cookiegigi@server and the
+  # daemon refuses unsigned paths from untrusted clients.
+  nix.settings.trusted-users = ["root"];
+
   # Stable machine-id on the ephemeral root. With a tmpfs / and systemd
   # initrd, PID1 establishes the machine ID before any unit — including
   # impermanence's bind mounts — can run, so the ID must come from the
