@@ -115,10 +115,25 @@ Singleton {
     function toggleBluetooth(screen) {
         toggle(screen, "bluetooth");
     }
+    // Tabbed-popup toggle (MonitoringPopup): opening selects the requested
+    // tab; while open, the alias for the active tab closes the popup and
+    // the other alias switches to its tab without closing. The tab request
+    // rides PopupLoader.invoke(), which survives lazy first creation.
+    function toggleTabbed(screen, id, tab) {
+        var loader = _getPopup(screen, id);
+        if (!loader)
+            return;
+        if (loader.isOpen) {
+            loader.invoke("toggleTab", tab);
+            return;
+        }
+        loader.invoke("selectTab", tab);
+        toggle(screen, id);
+    }
     function toggleMonitor(screen) {
-        toggle(screen, "monitor");
+        toggleTabbed(screen, "monitor", "local");
     }
     function toggleServer(screen) {
-        toggle(screen, "server");
+        toggleTabbed(screen, "monitor", "server");
     }
 }

@@ -31,6 +31,26 @@ Item {
 
     property var _popup: null
 
+    // Pending method call for a not-yet-created popup (lazy first open):
+    // applied right after creation, before isOpen flips, so opened()
+    // observes the requested state. See invoke().
+    property var _pendingInvoke: null
+
+    // Generic forwarder: call a method on the loaded popup. If the popup
+    // does not exist yet, remember the call and apply it right after
+    // creation. Used by PopupRegistry's tabbed-popup aliases (e.g. open
+    // the combined monitoring popup on the Server tab).
+    function invoke(method, arg) {
+        if (_popup) {
+            _popup[method](arg);
+        } else {
+            _pendingInvoke = {
+                "method": method,
+                "arg": arg
+            };
+        }
+    }
+
     onIsOpenChanged: {
         if (_popup) {
             if (_popup.isOpen !== isOpen)
@@ -44,6 +64,10 @@ Item {
             "anchorWidget": anchorWidget,
             "alignment": alignment
         });
+        if (_pendingInvoke) {
+            _popup[_pendingInvoke.method](_pendingInvoke.arg);
+            _pendingInvoke = null;
+        }
         // Created closed, so this flip fires PopupBase's opened().
         _popup.isOpen = isOpen;
     }
