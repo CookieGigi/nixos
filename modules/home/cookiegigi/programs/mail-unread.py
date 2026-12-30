@@ -17,7 +17,7 @@ Defaults to the Posteo account; further accounts pass their own values.
 import imaplib
 import json
 import re
-import socket
+import ssl
 import subprocess
 import sys
 
@@ -54,9 +54,13 @@ def main():
         return
     secret = proc.stdout.rstrip("\n")
 
-    socket.setdefaulttimeout(IMAP_TIMEOUT)
     try:
-        imap = imaplib.IMAP4_SSL(host, 993)
+        imap = imaplib.IMAP4_SSL(
+            host,
+            993,
+            ssl_context=ssl.create_default_context(),
+            timeout=IMAP_TIMEOUT,
+        )
     except OSError:
         emit({"error": "cannot reach " + host})
         return
