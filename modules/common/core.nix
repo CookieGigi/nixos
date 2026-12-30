@@ -40,7 +40,12 @@
       # re-check on major nix bumps. /nix shares the BTRFS pool with /persist
       # (and /data on the server), so this brakes on any subvolume's growth.
       min-free = "10G";
-      trusted-users = ["root" "@wheel"];
+      # trusted-users is a distinct daemon authorization from sudo: trusted
+      # users can create unsigned store objects (root-equivalent). Keep it
+      # root-only so sudo remains the single admin boundary. Verified that
+      # devenv, nix flake check, and nixos-rebuild build all work without
+      # @wheel trust (2026-12-30, branch vibe/trusted-users-root).
+      trusted-users = ["root"];
       # The pinned devenv input (github:cachix/devenv) builds against cachix's
       # own nixpkgs fork (github:cachix/devenv-nixpkgs) and bundles the cachix
       # CLI, so part of its closure never lands on cache.nixos.org and would
