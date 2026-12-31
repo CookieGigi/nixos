@@ -79,10 +79,15 @@
             p="/persist/home/cookiegigi/$d"
             if [ -d "$p" ]; then chmod 0700 "$p"; fi
           done
-          # Non-mounted tmpfs parents of the bind mounts.
-          for d in .config .cache .local .local/share .local/state; do
-            p="/home/cookiegigi/$d"
-            if [ -d "$p" ]; then chmod 0700 "$p"; fi
+          # Non-mounted parents of the bind mounts, on BOTH sides: the
+          # tmpfs side (re-created at every boot) and the /persist side
+          # (persistent inodes, corrected once live). Behind the gates
+          # either way, but kept consistent.
+          for base in /home/cookiegigi /persist/home/cookiegigi; do
+            for d in .config .cache .local .local/share .local/state; do
+              p="$base/$d"
+              if [ -d "$p" ]; then chmod 0700 "$p"; fi
+            done
           done
         '';
       };
