@@ -32,6 +32,11 @@
   # group-accessible 0660/0770 modes and restic local's derived modes.
   systemd.services.restic-rest-server.serviceConfig.UMask = lib.mkForce "0007";
 
+  # The stock module sets restic's home to dataDir with createHome=true, and
+  # activation reapplies homeMode on every switch. Keep the repo root from
+  # being reset to 0700 after the group-access migration.
+  users.users.restic.homeMode = "0770";
+
   # Caddy shares this internal network as 10.89.100.2; Grafana uses the same
   # host-backend pattern. Order the socket after the gateway exists.
   systemd.sockets.restic-rest-server = {

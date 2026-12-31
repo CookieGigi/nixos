@@ -39,8 +39,9 @@ only automated LAN `forget/prune` path. It has separate monitor state,
 alert; it does not change the server backup set or schedule below. The job
 runs as `root:restic` with umask `0007`, matching rest-server's
 group-accessible repo modes so the REST user can read root-created files;
-the repo password remains root-only. Existing repo modes need the one-time
-migration in the activation runbook. The shared xps repo password is deployed
+`users.users.restic.homeMode = "0770"` preserves that access across switches,
+and the repo password remains root-only. Existing repo modes need the
+one-time post-switch migration in the activation runbook. The shared xps repo password is deployed
 to server root for this job, so server root can decrypt the xps LAN and cloud
 repos. Full trust/activation details: [restic-backup.md](restic-backup.md).
 

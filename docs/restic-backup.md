@@ -43,8 +43,10 @@ btrfs send/receive would need root on both ends and ships plaintext. btrbk remai
   rest-server files are `0660` and direct-restic files are `0440`, with
   `0770` directories, so the REST user can read root-created indexes. The
   `restic` group has no other members and still cannot read the root-only
-  repo password. Existing `0600`/`0700` repo files need the one-time `chgrp`
-  + `chmod -R g+rwX` migration in the activation steps below.
+  repo password. `users.users.restic.homeMode = "0770"` stops activation from
+  resetting the root to `0700`. Existing `0600`/`0700` repo files need the
+  one-time `chgrp` + `chmod -R g+rwX` migration after the switch, as detailed
+  below.
 - **Accepted trust tradeoff:** `restic-repo-password` is now deployed to root
   on the server as well as to xps. Automated restic retention requires
   decryption, so **server root can now decrypt both xps repos** (they still
@@ -221,16 +223,20 @@ deployment are lost, the backups are unreadable by design.
    The new xps script no longer attempts LAN deletion. Run
    `systemctl --user start restic-backup.service` and confirm both the LAN
    snapshot and cloud copy succeed before changing the server.
-2. **Migrate existing repo modes once** (rest-server's group flag does not
-   change old modes): `ssh -t server sudo chgrp -R restic /backup/xps-restic`
-   and `ssh -t server sudo chmod -R g+rwX /backup/xps-restic`.
-3. **Switch the server second** (`make server-switch`). Confirm the deployed
+2. **Switch the server second** (`make server-switch`). Confirm the deployed
    rest-server command contains `--append-only` and
-   `--group-accessible-repos`, its umask is `0007`, the maintenance unit is
-   `root:restic` with umask `0007`, and
-   `/run/secrets/restic-repo-password` is `root:root` mode `0400`. If systemd
-   retained the old socket/service command, explicitly restart
+   `--group-accessible-repos`, its umask is `0007`, `users.users.restic`
+   has `homeMode = "0770"`, the maintenance unit is `root:restic` with umask
+   `0007`, and `/run/secrets/restic-repo-password` is `root:root` mode `0400`.
+   If systemd retained the old socket/service command, explicitly restart
    `restic-rest-server.socket` and `restic-rest-server.service`.
+3. **Migrate existing repo modes once, after the switch** (rest-server's group
+   flag does not change old modes): `ssh -t server sudo chgrp -R restic
+   /backup/xps-restic` and `ssh -t server sudo chmod -R g+rwX
+   /backup/xps-restic`. Confirm the root is `0770` and `config` is group
+   readable. Doing this after the switch matters: activation reapplies
+   `homeMode`, now declaratively fixed at `0770`, so later switches preserve
+   the root mode instead of resetting it to `0700`.
 4. Run the xps backup, then
    `ssh -t server sudo systemctl start xps-restic-maintenance.service`, then
    **another REST snapshot/restore**. That last read proves the dedicated
