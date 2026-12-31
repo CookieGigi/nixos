@@ -15,6 +15,7 @@
     enable = true;
     # Socket-activated on the internal proxy gateway; only Caddy can reach it.
     listenAddress = "10.89.100.1:8200";
+    # Parent data directory; the REST URL /xps selects subdirectory xps/.
     dataDir = "/backup/xps-restic";
     htpasswd-file = "/run/secrets/restic-htpasswd";
     # xps can create but not delete snapshots through REST. The root-side
@@ -33,8 +34,8 @@
   systemd.services.restic-rest-server.serviceConfig.UMask = lib.mkForce "0007";
 
   # The stock module sets restic's home to dataDir with createHome=true, and
-  # activation reapplies homeMode on every switch. Keep the repo root from
-  # being reset to 0700 after the group-access migration.
+  # activation reapplies homeMode on every switch. Keep the data directory
+  # root from being reset to 0700 after the group-access migration.
   users.users.restic.homeMode = "0770";
 
   # Caddy shares this internal network as 10.89.100.2; Grafana uses the same

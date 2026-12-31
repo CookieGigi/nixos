@@ -3,7 +3,7 @@
   # (docs/server-backup.md) ──
   # The xps twin is modules/home/cookiegigi/programs/backup.nix →
   # docs/restic-backup.md. This module also owns root-side retention for
-  # that job's append-only LAN repo (/backup/xps-restic); the xps client can
+  # that job's append-only LAN repo (/backup/xps-restic/xps); the xps client can
   # no longer prune it through REST.
   # This is the system-level mirror for the data only the server holds, which
   # no user unit can read (app state under /persist is owned by service users):
@@ -36,6 +36,9 @@
   # the metrics ARE the freshness check; grafana/quickshell alert
   # wiring can be added later without touching this job.
   stateDir = "/persist/backups/backup-monitor";
+  # rest-server's dataDir is the parent; the REST URL /xps selects this
+  # subrepository (confirmed in handlers.go and live HEAD /xps/config vs /config).
+  xpsRepoDir = "/backup/xps-restic/xps";
   # xps's backup uses 1901 on its own loopback; keeping the ports
   # distinct makes shared runbooks unambiguous about which proxy.
   webdavPort = "1902";
@@ -340,7 +343,7 @@
     ${backupState} start xps-restic-maintenance
 
     export RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password
-    export RESTIC_REPOSITORY=/backup/xps-restic
+    export RESTIC_REPOSITORY=${xpsRepoDir}
     export RESTIC_CACHE_DIR=/data/cache/xps-restic-maintenance
     mkdir -p "$RESTIC_CACHE_DIR"
 
@@ -407,7 +410,7 @@ in {
       # Retry hourly forever: a locked repo or temporary IO error must not
       # disable retention until the following week.
       unitConfig.StartLimitIntervalSec = 0;
-      unitConfig.RequiresMountsFor = "/backup/xps-restic ${stateDir} /data/cache";
+      unitConfig.RequiresMountsFor = "${xpsRepoDir} ${stateDir} /data/cache";
       serviceConfig = {
         Type = "oneshot";
         ExecStart = xpsResticMaintenance;

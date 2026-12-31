@@ -32,18 +32,21 @@ basic auth.
 
 `modules/server/restic-backup.nix` also defines the root-side
 `xps-restic-maintenance.service` / `.timer` for the **xps** LAN repo at
-`/backup/xps-restic` (Sun 06:30, weekly 8 / monthly 12 / yearly 3, hourly
-retry). The xps REST endpoint is append-only, so this direct local job is the
-only automated LAN `forget/prune` path. It has separate monitor state,
+`/backup/xps-restic/xps` (Sun 06:30, weekly 8 / monthly 12 / yearly 3, hourly
+retry). rest-server's data directory is the parent `/backup/xps-restic`; its
+REST URL `/xps` selects the nested repository. The xps REST endpoint is
+append-only, so this direct local job is the only automated LAN
+`forget/prune` path. It has separate monitor state,
 `backup-xps-restic-maintenance.prom`, boot emit, and a 9-day Grafana stale
 alert; it does not change the server backup set or schedule below. The job
 runs as `root:restic` with umask `0007`, matching rest-server's
 group-accessible repo modes so the REST user can read root-created files;
 `users.users.restic.homeMode = "0770"` preserves that access across switches,
 and the repo password remains root-only. Existing repo modes need the
-one-time post-switch migration in the activation runbook. The shared xps repo password is deployed
-to server root for this job, so server root can decrypt the xps LAN and cloud
-repos. Full trust/activation details: [restic-backup.md](restic-backup.md).
+one-time post-switch migration in the activation runbook. The shared xps repo
+password is deployed to server root for this job, so server root can decrypt
+the xps LAN and cloud repos. Full trust/activation details:
+[restic-backup.md](restic-backup.md).
 
 ## What is in the set — and why /media is not
 

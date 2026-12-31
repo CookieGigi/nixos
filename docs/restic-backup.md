@@ -10,7 +10,7 @@ three copies on two media with one offsite:
 | Copy | Location | Medium |
 |------|----------|--------|
 | 1 | the live tree on the laptop (NVMe) | — |
-| 2 | `rest:https://restic.cookiegigi.com/xps` → server `/backup/xps-restic` (HDD behind `medialuks`) | on-site second disk |
+| 2 | `rest:https://restic.cookiegigi.com/xps` → server `/backup/xps-restic/xps` (HDD behind `medialuks`) | on-site second disk |
 | 3 | `rclone:FILEN:90_BACKUPS/xps-restic` on the Filen drive (2.5 TiB plan) | offsite cloud |
 
 Copy 3 rides `restic copy` from the LAN repo — the laptop never re-reads
@@ -33,9 +33,12 @@ btrfs send/receive would need root on both ends and ships plaintext. btrbk remai
   client can initialize, back up, copy, list, check, and restore, but
   snapshot/data `DELETE` requests receive HTTP 403. Restic lock-file cleanup
   remains allowed, so normal backups do not leave stale locks.
+- rest-server's `dataDir` is `/backup/xps-restic`, but URL `/xps` selects the
+  nested repository `/backup/xps-restic/xps` (live `HEAD /xps/config` = 200,
+  `HEAD /config` = 404). Direct local maintenance must use that nested path.
 - The xps job no longer runs LAN `forget`, `prune`, or `check`. New
   `xps-restic-maintenance.service` / `.timer` runs as root on the server every
-  Sunday 06:30 (`Persistent`), directly against `/backup/xps-restic`, with the
+  Sunday 06:30 (`Persistent`), directly against `/backup/xps-restic/xps`, with the
   existing weekly 8 / monthly 12 / yearly 3 policy and a monthly check. It
   retries hourly on failure and never initializes the repo.
 - **Shared file access:** rest-server uses `--group-accessible-repos` with
@@ -44,9 +47,9 @@ btrfs send/receive would need root on both ends and ships plaintext. btrbk remai
   `0770` directories, so the REST user can read root-created indexes. The
   `restic` group has no other members and still cannot read the root-only
   repo password. `users.users.restic.homeMode = "0770"` stops activation from
-  resetting the root to `0700`. Existing `0600`/`0700` repo files need the
-  one-time `chgrp` + `chmod -R g+rwX` migration after the switch, as detailed
-  below.
+  resetting the data directory root to `0700`. Existing `0600`/`0700` files in
+  the nested repository need the one-time `chgrp` + `chmod -R g+rwX` migration
+  after the switch, as detailed below.
 - **Accepted trust tradeoff:** `restic-repo-password` is now deployed to root
   on the server as well as to xps. Automated restic retention requires
   decryption, so **server root can now decrypt both xps repos** (they still
@@ -113,7 +116,7 @@ generations until a live restore drill passes.
 
 - LAN repo: root-side `xps-restic-maintenance.timer` (Sun 06:30, `Persistent`)
   runs `forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune`
-  directly on `/backup/xps-restic`, then `check` in the first 7 days of the
+  directly on `/backup/xps-restic/xps`, then `check` in the first 7 days of the
   month. The append-only REST endpoint rejects client-side deletion.
 - Filen repo: unchanged xps-side `forget --keep-weekly 8 --keep-monthly 12`
   (no weekly prune — WebDAV prune rewrites packs), then on the first run of
@@ -217,39 +220,44 @@ directory.
 The repo password is required for every path — if Bitwarden and every sops
 deployment are lost, the backups are unreadable by design.
 
-## Activation and rollback (pending live)
+## Activation and rollback (nested-path fix pending live)
 
-1. **Switch xps first** from this branch while the server is still read-write.
-   The new xps script no longer attempts LAN deletion. Run
-   `systemctl --user start restic-backup.service` and confirm both the LAN
-   snapshot and cloud copy succeed before changing the server.
-2. **Switch the server second** (`make server-switch`). Confirm the deployed
-   rest-server command contains `--append-only` and
-   `--group-accessible-repos`, its umask is `0007`, `users.users.restic`
-   has `homeMode = "0770"`, the maintenance unit is `root:restic` with umask
-   `0007`, and `/run/secrets/restic-repo-password` is `root:root` mode `0400`.
-   If systemd retained the old socket/service command, explicitly restart
-   `restic-rest-server.socket` and `restic-rest-server.service`.
-3. **Migrate existing repo modes once, after the switch** (rest-server's group
+Current state: xps `f481a4xs…` and server `d4liiips…` already run the
+append-only configuration. The deployed maintenance script still has the
+parent-path bug and **must not be run**. The nested-path fix changes only the
+server; no xps switch is needed for it.
+
+1. **Deploy the nested-path fix on the server** (`make server-switch`).
+   Confirm the deployed maintenance script and unit use
+   `/backup/xps-restic/xps` in `RESTIC_REPOSITORY` and `RequiresMountsFor`.
+   Also confirm rest-server still carries `--append-only` and
+   `--group-accessible-repos` with umask `0007`, the maintenance unit is
+   `root:restic` with umask `0007`, `users.users.restic` has
+   `homeMode = "0770"`, and `/run/secrets/restic-repo-password` is
+   `root:root` mode `0400`.
+2. **Migrate existing repo modes once, after the switch** (rest-server's group
    flag does not change old modes): `ssh -t server sudo chgrp -R restic
    /backup/xps-restic` and `ssh -t server sudo chmod -R g+rwX
-   /backup/xps-restic`. Confirm the root is `0770` and `config` is group
-   readable. Doing this after the switch matters: activation reapplies
-   `homeMode`, now declaratively fixed at `0770`, so later switches preserve
-   the root mode instead of resetting it to `0700`.
-4. Run the xps backup, then
+   /backup/xps-restic` (the parent recursion covers the nested `xps` repo).
+   Verify with `ssh -t server sudo stat -c %U:%G:%a /backup/xps-restic
+   /backup/xps-restic/xps /backup/xps-restic/xps/config`: the parent and
+   nested repo root should be `0770`, and `config` should be group readable
+   (normally `0660`). Doing this after the switch matters: activation
+   reapplies `homeMode`, now declaratively fixed at `0770`, so later switches
+   preserve the parent mode instead of resetting it to `0700`.
+3. With explicit approval, run the xps backup, then
    `ssh -t server sudo systemctl start xps-restic-maintenance.service`, then
    **another REST snapshot/restore**. That last read proves the dedicated
    `restic` user can consume root-created indexes; same-UID tests cannot
    prove it. Verify both jobs are `ok`, the new metric series is present,
    retention applied the existing policy, and root-created files are group
    `restic` (`0440` files / `0770` directories).
-5. Prove deletion resistance without risking real data: use a disposable repo
+4. Prove deletion resistance without risking real data: use a disposable repo
    on the same rest-server and confirm its `forget --prune` gets HTTP 403,
    then remove the disposable repo as root. **Never run `forget` against the
    real repo as a test.** Finish with sha256-identical single-file restores
    from both LAN and cloud.
-6. Roll back in reverse order: disable append-only on the server **first**,
+5. Roll back in reverse order: disable append-only on the server **first**,
    then restore the old xps generation. The old xps script still runs LAN
    `forget --prune` and would fail before its cloud phase against an
    append-only server. Rolling back only the server leaves the new xps job
@@ -257,8 +265,24 @@ deployment are lost, the backups are unreadable by design.
 
 ## Verification status
 
-- 2026-12-31 append-only + root retention (branch `vibe/backup-append-only`,
-  build-verified; live activation pending): `nix fmt` and full `nix flake
+- 2026-12-31 nested-path fix (build-verified; server deployment pending):
+  live authenticated `HEAD /xps/config` = 200 and `HEAD /config` = 404
+  confirmed that rest-server maps the URL to `<dataDir>/xps/config`. The
+  deployed `d4liiips…` maintenance script still used the parent and has not
+  been run. Rebuilt server `j37w3kxn…`; script `7mipa2hm…` and unit
+  `c9bys0j3…` carry `/backup/xps-restic/xps` in both `RESTIC_REPOSITORY`
+  and `RequiresMountsFor`. `nix fmt`, full `nix flake check`, and
+  `git diff --check` passed. A disposable rest-server with
+  `--path <tmp>/data` and client URL `/xps` proved the config at
+  `<tmp>/data/xps/config`, two backups, DELETE 403, direct prune against the
+  nested path while the server ran, one retained snapshot, a clean REST
+  check, a byte-identical REST restore, and modes `0770` directories /
+  `0660` REST-written files / `0440` direct-restic files. Built-script mocks
+  passed success, `cat` failure, forget failure, and monthly check paths;
+  none called init. No post-change production backup or prune and no
+  cross-UID/live restore proof has been run.
+- 2026-12-31 append-only + root retention — initial implementation
+  (branch `vibe/backup-append-only`; superseded by the nested-path fix above): `nix fmt` and full `nix flake
   check` passed for all four configs; final xps/server toplevels built as
   `f481a4xs…` / `26pdamas…`. A/B eval against main showed exactly one new
   service, timer, sops declaration, and Grafana rule, with xps user units
