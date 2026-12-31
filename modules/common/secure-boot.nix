@@ -15,18 +15,21 @@ in {
   # Signing happens at switch time on the host, reading keys from pkiBundle —
   # toplevel builds never need the keys.
   #
-  # Rollout (docs/secure-boot.md):
-  #   phase 1  enable                      — signed chain; keys are generated on
-  #                                         first boot (autoGenerateKeys) and
-  #                                         enrolled into the firmware by
-  #                                         systemd-boot itself (autoEnrollKeys,
-  #                                         secure-boot-enroll=force). Microsoft
-  #                                         keys stay included (default) so
-  #                                         Option ROMs keep loading.
-  #   phase 1b after enrollment verified   — set autoGenerateKeys/allowUnsigned
-  #                                         false so a missing key fails the
-  #                                         switch loudly instead of silently
-  #                                         reinstalling unsigned artifacts.
+  # Rollout (docs/secure-boot.md) — phase 1 deployed live on xps 2026-12-31:
+  #   phase 1  enable (DONE)               — signed chain; keys were minted at
+  #                                         switch time (autoGenerateKeys) and
+  #                                         enrolled from the OS (sbctl enroll-keys
+  #                                         --microsoft) after clearing the Dell
+  #                                         factory keys in BIOS setup. Microsoft
+  #                                         keys stay included so Option ROMs
+  #                                         keep loading.
+  #   phase 1b (this commit)               — post-enrollment hardening:
+  #                                         autoGenerateKeys/autoEnrollKeys/
+  #                                         allowUnsigned off + boot editor off,
+  #                                         so a missing key fails the switch
+  #                                         loudly instead of silently minting a
+  #                                         new trust root or installing unsigned
+  #                                         artifacts.
   #   phase 2  measuredBoot.enable         — systemd-pcrlock measured boot +
   #                                         autoCryptenroll replaces the manual
   #                                         PCR-7 cryptenroll token with a
@@ -89,33 +92,41 @@ in {
       }
     ];
 
-    # Lanzaboote replaces the stock systemd-boot installer. boot.loader.external
-    # only sets mkDefault false, and modules/common/core.nix sets an explicit
-    # true — which would win — so force it off here.
-    boot.loader.systemd-boot.enable = lib.mkForce false;
+    boot = {
+      # Lanzaboote replaces the stock systemd-boot installer. boot.loader.external
+      # only sets mkDefault false, and modules/common/core.nix sets an explicit
+      # true — which would win — so force it off here. Phase 1b: editor off
+      # (also feeds lanzaboote's loader.conf settings default).
+      loader.systemd-boot = {
+        enable = lib.mkForce false;
+        editor = false;
+      };
 
-    boot.lanzaboote =
-      {
-        enable = true;
-        pkiBundle = "/var/lib/sbctl";
-        autoGenerateKeys.enable = true;
-        autoEnrollKeys.enable = true;
-        # autoReboot stays off: reboots are deliberate, runbook-driven steps.
-      }
-      // lib.optionalAttrs cfg.measuredBoot.enable {
-        # systemd-pcrlock refuses policies over more than 4 generation
-        # variants on systemd < 263 (this pin ships 262.2); the lanzaboote
-        # module asserts the same bound.
-        configurationLimit = 4;
-        measuredBoot = {
+      # Phase 1b: keys exist and are enrolled — fail loud, no self-healing.
+      lanzaboote =
+        {
           enable = true;
-          inherit (cfg.measuredBoot) pcrs;
-          autoCryptenroll = {
+          pkiBundle = "/var/lib/sbctl";
+          autoGenerateKeys.enable = false;
+          autoEnrollKeys.enable = false;
+          allowUnsigned = false;
+          # autoReboot stays off: reboots are deliberate, runbook-driven steps.
+        }
+        // lib.optionalAttrs cfg.measuredBoot.enable {
+          # systemd-pcrlock refuses policies over more than 4 generation
+          # variants on systemd < 263 (this pin ships 262.2); the lanzaboote
+          # module asserts the same bound.
+          configurationLimit = 4;
+          measuredBoot = {
             enable = true;
-            device = cfg.measuredBoot.luksDevice;
+            inherit (cfg.measuredBoot) pcrs;
+            autoCryptenroll = {
+              enable = true;
+              device = cfg.measuredBoot.luksDevice;
+            };
           };
         };
-      };
+    };
 
     # sbctl for troubleshooting (sbctl verify) — the lanzaboote docs recommend
     # having it on the system.
