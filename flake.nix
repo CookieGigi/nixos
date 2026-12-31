@@ -43,6 +43,15 @@
     devenv.url = "github:cachix/devenv/v2.2.2";
 
     quadlet-nix.url = "github:SEIAROTg/quadlet-nix";
+
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote";
+      inputs.nixpkgs.follows = "nixpkgs";
+      # Pin crane to a rev-URL so lanzaboote gets its OWN lock node: the
+      # unpinned github:ipetkov/crane ref would otherwise re-resolve the
+      # shared `crane` node that mistral-vibe also uses and silently bump it.
+      inputs.crane.url = "github:ipetkov/crane/4686550ff7a79ed02bde8837276354f25a9a88fd";
+    };
   };
 
   outputs = {
@@ -56,6 +65,7 @@
     git-hooks,
     nixvim,
     quadlet-nix,
+    lanzaboote,
     ...
   } @ inputs: {
     checks.x86_64-linux.pre-commit-check = git-hooks.lib.x86_64-linux.run {
@@ -118,6 +128,8 @@
           nixos-hardware.nixosModules.dell-xps-15-9530
           nixos-hardware.nixosModules.dell-xps-15-9530-nvidia
           sops-nix.nixosModules.sops
+          # Inert until boot.secureBootChain.enable flips (modules/common/secure-boot.nix).
+          lanzaboote.nixosModules.lanzaboote
         ];
       };
 
@@ -133,6 +145,9 @@
           nixos-hardware.nixosModules.common-pc-ssd
           sops-nix.nixosModules.sops
           quadlet-nix.nixosModules.quadlet
+          # Inert until boot.secureBootChain.enable flips (server rollout,
+          # docs/secure-boot.md phase 3); imported now so the option tree exists.
+          lanzaboote.nixosModules.lanzaboote
         ];
       };
 

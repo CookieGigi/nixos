@@ -36,6 +36,13 @@
   # journald's default (10% of /persist ≈ 95G) is far too generous here.
   services.journald.settings.Journal.SystemMaxUse = "2G";
 
+  # Signed Secure Boot chain (security-review TODO item) — Lanzaboote via
+  # modules/common/secure-boot.nix. Phase 1: signed systemd-boot + per-generation
+  # signed UKIs; keys auto-generate on first boot and auto-enroll through
+  # systemd-boot. Live enrollment + verification steps: docs/secure-boot.md.
+  # Server stays opted out until its own window (phase 3).
+  boot.secureBootChain.enable = true;
+
   # Compressed RAM swap as the OOM safety net: this host has no disk swap,
   # and local CUDA source builds (ollama-cuda on nixpkgs bumps) can spike
   # tens of GB. Without swap the kernel OOM-killer can livelock the whole
