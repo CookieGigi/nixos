@@ -2,9 +2,11 @@
   # ── Weekly restic 3-2-1 backup of the server's own state ──────────────
   # (docs/server-backup.md) ──
   # The xps twin is modules/home/cookiegigi/programs/backup.nix →
-  # docs/restic-backup.md. This is the system-level mirror for the data
-  # only the server holds, which no user unit can read (app state under
-  # /persist is owned by the service users):
+  # docs/restic-backup.md. This module also owns root-side retention for
+  # that job's append-only LAN repo (/backup/xps-restic); the xps client can
+  # no longer prune it through REST.
+  # This is the system-level mirror for the data only the server holds, which
+  # no user unit can read (app state under /persist is owned by service users):
   #   Copy 1: the live tree (NVMe /persist)
   #   Copy 2: /backup/server-restic on the HDD cold tier — same box,
   #           second medium; survives NVMe death (the inverse of the
@@ -40,6 +42,9 @@
 
   backupState = pkgs.writeShellScript "backup-state" ''
     set -u
+    # Callers use different repo-sharing umasks; keep monitor state private.
+    # Metric files are explicitly chmod 0644 for the collector below.
+    umask 077
     export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.jq}/bin"
     state_dir="${stateDir}"
     events="$state_dir/events.log"
@@ -58,7 +63,9 @@
 
     # Mirror the job state into the node-exporter textfile dir so
     # prometheus (textfile collector, 30 s scrape) exposes freshness.
-    # Atomic tmp+mv, 0644 for the collector. The gauge label is
+    # Atomic tmp+mv, 0644 for the collector. server-restic keeps backup.prom;
+    # additional jobs use backup-<job>.prom so writers never overwrite each
+    # other's series. The gauge label is
     # job_name, NOT job: prometheus reserves job/instance for the
     # scrape (honor_labels=false) and silently renames a textfile
     # `job` label to exported_job — found live 2026-12-17 when the
@@ -72,7 +79,11 @@
       dur=$(jq -r '.duration_s // 0' "$state" 2>/dev/null || echo 0)
       running=0
       [ "$st" = "running" ] && running=1
-      tmp=$(mktemp /run/node-exporter/backup.prom.XXXXXX)
+      prom_file="/run/node-exporter/backup.prom"
+      if [ "$job" != "server-restic" ]; then
+        prom_file="/run/node-exporter/backup-$job.prom"
+      fi
+      tmp=$(mktemp "$prom_file.XXXXXX")
       {
         printf '# HELP homelab_backup_last_success_timestamp_seconds Unix ts of the last successful backup run.\n'
         printf '# TYPE homelab_backup_last_success_timestamp_seconds gauge\n'
@@ -88,7 +99,7 @@
         printf 'homelab_backup_last_duration_seconds{job_name="%s"} %s\n' "$job" "$dur"
       } > "$tmp"
       chmod 0644 "$tmp"
-      mv "$tmp" /run/node-exporter/backup.prom
+      mv "$tmp" "$prom_file"
     }
 
     if [ "$cmd" = "start" ]; then
@@ -110,7 +121,12 @@
     # genuinely in flight — the Persistent timer fires missed Saturdays
     # at boot, and a Type=oneshot unit is "activating" its whole run.
     if [ "$cmd" = "emit" ]; then
-      ustate=$(${pkgs.systemd}/bin/systemctl is-active server-restic-backup.service 2>/dev/null || true)
+      case "$job" in
+        server-restic) unit=server-restic-backup.service ;;
+        xps-restic-maintenance) unit=xps-restic-maintenance.service ;;
+        *) unit="$job.service" ;;
+      esac
+      ustate=$(${pkgs.systemd}/bin/systemctl is-active "$unit" 2>/dev/null || true)
       if [ "$(jq -r '.status // "unknown"' "$state" 2>/dev/null || echo unknown)" = "running" ]; then
         case "$ustate" in
           active | activating) ;; # genuine run — mirror it
@@ -298,6 +314,46 @@
     ${pkgs.systemd}/bin/systemctl stop filen-webdav-proxy.service || true
     echo "server-restic-backup: done"
   '';
+
+  # Root-side retention for the xps LAN repo. The xps client writes through
+  # append-only REST and cannot delete snapshots; this direct local path is
+  # the only automated forget/prune route (docs/restic-backup.md). The repo
+  # password is deliberately deployed only to root on the server, which means
+  # server root can decrypt the xps backups (accepted 2026-12-31 tradeoff).
+  xpsResticMaintenance = pkgs.writeShellScript "xps-restic-maintenance" ''
+    # restic local derives 0660/0770 from the group-readable repo config;
+    # root:restic keeps new files accessible to the REST service.
+    umask 007
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin"
+    set -euo pipefail
+    err_msg=""
+    die() {
+      err_msg="$*"
+      echo "xps-restic-maintenance: $*" >&2
+      exit 1
+    }
+    trap 'rc=$?
+      st=fail
+      if [ "$rc" -eq 0 ]; then st=ok; fi
+      ${backupState} finish xps-restic-maintenance "$st" "$err_msg" || true
+    ' EXIT
+    ${backupState} start xps-restic-maintenance
+
+    export RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password
+    export RESTIC_REPOSITORY=/backup/xps-restic
+    export RESTIC_CACHE_DIR=/data/cache/xps-restic-maintenance
+    mkdir -p "$RESTIC_CACHE_DIR"
+
+    # Never initialize this repo from the maintenance side: xps owns creation.
+    restic cat config >/dev/null 2>&1 \
+      || die "xps LAN repo is missing or unreadable; refusing to init it"
+    restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune \
+      || die "xps LAN forget/prune failed"
+    if [ "$(date +%d)" -le 07 ]; then
+      restic check || die "xps LAN check failed"
+    fi
+    echo "xps-restic-maintenance: done"
+  '';
 in {
   systemd.services = {
     # Localhost webdav proxy for the cloud phase — started and stopped
@@ -316,25 +372,54 @@ in {
       };
     };
 
-    # Re-emit the backup gauges at boot: /run is tmpfs, so backup.prom
-    # (written only on job transitions) is absent after every reboot
-    # until the next Sat 06:00 run — the backup_stale Grafana alert
-    # (monitoring-grafana.nix) needs the series right after boot. The
-    # emit also reconciles a stale "running" left by a mid-run power
-    # loss (see the emit branch in backup-state). Idempotent: a pure
-    # rewrite of the same gauges the transitions write.
+    # Re-emit both backup job gauges at boot: /run is tmpfs, so the prom
+    # files (written only on job transitions) are absent after every reboot
+    # until the next weekly run — the Grafana stale alerts need the series
+    # right after boot. Each job keeps its own file: backup.prom for
+    # server-restic, backup-xps-restic-maintenance.prom for LAN retention.
+    # Emit also reconciles a stale "running" left by a mid-run power loss
+    # (see the emit branch in backup-state). Idempotent: a pure rewrite of
+    # the same gauges the transitions write.
     backup-metrics-emit = {
-      description = "Re-emit backup gauges from persisted state (backup.prom)";
+      description = "Re-emit backup gauges from persisted state";
       wantedBy = ["multi-user.target"];
       # The state dir lives on /persist — never emit before the mount.
       unitConfig.RequiresMountsFor = stateDir;
       serviceConfig = {
         Type = "oneshot";
-        ExecStart = "${backupState} emit server-restic";
+        ExecStart = [
+          "${backupState} emit server-restic"
+          "${backupState} emit xps-restic-maintenance"
+        ];
         # Insurance: a failed emit must not leave the series absent
-        # until Saturday.
+        # until the next weekly run.
         Restart = "on-failure";
         RestartSec = "30";
+      };
+    };
+
+    # Root-side retention for the append-only xps LAN repo. This direct
+    # local path is deliberately separate from the unprivileged REST client.
+    # Group=restic + UMask=0007 keeps root-created files accessible to the
+    # REST user without giving that user the root-only repo password.
+    xps-restic-maintenance = {
+      description = "Weekly retention for the append-only xps LAN repo (docs/restic-backup.md)";
+      # Retry hourly forever: a locked repo or temporary IO error must not
+      # disable retention until the following week.
+      unitConfig.StartLimitIntervalSec = 0;
+      unitConfig.RequiresMountsFor = "/backup/xps-restic ${stateDir} /data/cache";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = xpsResticMaintenance;
+        User = "root";
+        Group = "restic";
+        UMask = "0007";
+        TimeoutStartSec = "24h";
+        Restart = "on-failure";
+        RestartSec = "1h";
+        Nice = 10;
+        IOSchedulingClass = "best-effort";
+        IOSchedulingPriority = 7;
       };
     };
 
@@ -361,15 +446,29 @@ in {
     };
   };
 
-  systemd.timers.server-restic-backup = {
-    description = "Weekly restic backup of /persist (HDD repo + Filen cloud copy)";
-    wantedBy = ["timers.target"];
-    timerConfig = {
-      # Saturday 06:00, offset from the xps job (Sun 04:15) so the two
-      # cloud phases never compete for the uplink; persistent so a
-      # powered-off server catches up on boot.
-      OnCalendar = "Sat 06:00";
-      Persistent = true;
+  systemd.timers = {
+    server-restic-backup = {
+      description = "Weekly restic backup of /persist (HDD repo + Filen cloud copy)";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        # Saturday 06:00, offset from the xps job (Sun 04:15) so the two
+        # cloud phases never compete for the uplink; persistent so a
+        # powered-off server catches up on boot.
+        OnCalendar = "Sat 06:00";
+        Persistent = true;
+      };
+    };
+
+    xps-restic-maintenance = {
+      description = "Weekly retention for the append-only xps LAN repo";
+      wantedBy = ["timers.target"];
+      timerConfig = {
+        # After the xps Sun 04:15 backup and offset from the server's own
+        # Sat 06:00 job. A long xps run holds the restic lock, so this job
+        # fails and retries hourly rather than pruning concurrently.
+        OnCalendar = "Sun 06:30";
+        Persistent = true;
+      };
     };
   };
 }

@@ -163,18 +163,20 @@ in {
               interval = "1m";
               rules = [
                 (alert "node_missing" "Node exporter unavailable" "up{job=\"node\"} == bool 0" 0)
-                (alert "disk_low" "Persistent disk over 90%" "1 - node_filesystem_avail_bytes{mountpoint=~\"/persist|/media\",fstype=\"btrfs\"} / node_filesystem_size_bytes{mountpoint=~\"/persist|/media\",fstype=\"btrfs\"}" 0.9)
+                (alert "disk_low" "Persistent disk over 90%" "1 - node_filesystem_avail_bytes{mountpoint=~\"/persist|/media|/backup\",fstype=\"btrfs\"} / node_filesystem_size_bytes{mountpoint=~\"/persist|/media|/backup\",fstype=\"btrfs\"}" 0.9)
                 (alert "memory_low" "Available memory below 10%" "1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes" 0.9)
                 (alert "cpu_high" "CPU busy over 90%" "1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))" 0.9)
                 (alert "gpu_missing" "NVIDIA exporter unavailable" "up{job=\"nvidia\"} == bool 0" 0)
                 (alert "llama_missing" "llama.cpp server stopped" "1 - node_systemd_unit_state{name=\"podman-llama.service\",state=\"active\"}" 0)
                 (alert "podman_missing" "Podman stats collector stale" "time() - node_textfile_mtime_seconds{file=\"/run/node-exporter/podman.prom\"}" 180)
-                # Weekly Sat 06:00 job: fires when the last success is
-                # older than 9 d — one missed run plus retry grace. The
-                # absent-series case boots straight to Alerting
-                # (noDataState), which is what backup-metrics-emit
-                # (restic-backup.nix) exists to prevent.
+                # Weekly jobs: fire when the last success is older than 9 d
+                # — one missed run plus retry grace. The absent-series case
+                # boots straight to Alerting (noDataState), which is what
+                # backup-metrics-emit (restic-backup.nix) exists to prevent.
                 (alert "backup_stale" "Server backup stale" "time() - homelab_backup_last_success_timestamp_seconds{job_name=\"server-restic\"}" 777600)
+                # Root-side retention for the append-only xps LAN repo,
+                # Sun 06:30. A failure here can grow /backup without bound.
+                (alert "xps_backup_maintenance_stale" "Xps backup retention stale" "time() - homelab_backup_last_success_timestamp_seconds{job_name=\"xps-restic-maintenance\"}" 777600)
               ];
             }
           ];

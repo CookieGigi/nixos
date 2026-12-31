@@ -21,17 +21,46 @@ sops credentials, not Filen account credentials) + rclone's webdav backend.
 `90_BACKUPS/` is sync-ignored, so repo files never land in `~/Sync`.
 
 Why restic over btrbk (decision 2026-12-06): client-side encryption under a
-per-repo password (both ends already LUKS, but the HDD copy is opaque even
-to a server-side compromise), file-granular restores, built-in retention +
-`check`, and no root path — btrfs send/receive would need root on both ends
-and ships plaintext. btrbk remains the candidate for server-local
+per-repo password (both ends already LUKS; the original server-opacity
+property changed with root retention on 2026-12-31 — see below),
+file-granular restores, built-in retention + `check`, and no root path —
+btrfs send/receive would need root on both ends and ships plaintext. btrbk remains the candidate for server-local
 `/media` snapshots later.
+
+## Integrity boundary — append-only LAN + root retention (2026-12-31)
+
+- `services.restic.server.appendOnly = true` on the server. The xps REST
+  client can initialize, back up, copy, list, check, and restore, but
+  snapshot/data `DELETE` requests receive HTTP 403. Restic lock-file cleanup
+  remains allowed, so normal backups do not leave stale locks.
+- The xps job no longer runs LAN `forget`, `prune`, or `check`. New
+  `xps-restic-maintenance.service` / `.timer` runs as root on the server every
+  Sunday 06:30 (`Persistent`), directly against `/backup/xps-restic`, with the
+  existing weekly 8 / monthly 12 / yearly 3 policy and a monthly check. It
+  retries hourly on failure and never initializes the repo.
+- **Shared file access:** rest-server uses `--group-accessible-repos` with
+  umask `0007`; maintenance runs as `root:restic` with umask `0007`. New
+  rest-server files are `0660` and direct-restic files are `0440`, with
+  `0770` directories, so the REST user can read root-created indexes. The
+  `restic` group has no other members and still cannot read the root-only
+  repo password. Existing `0600`/`0700` repo files need the one-time `chgrp`
+  + `chmod -R g+rwX` migration in the activation steps below.
+- **Accepted trust tradeoff:** `restic-repo-password` is now deployed to root
+  on the server as well as to xps. Automated restic retention requires
+  decryption, so **server root can now decrypt both xps repos** (they still
+  share one password). A stolen HDD alone remains encrypted; a server-root
+  compromise is no longer opaque to the backup contents.
+- The Filen copy is **not** append-only. `90_BACKUPS` being sync-ignored only
+  keeps repo files out of `~/Sync`; xps still has the Filen account login and
+  cloud repo credentials and can delete cloud data. The new boundary protects
+  the LAN copy from xps/network deletion, not the cloud copy from account
+  compromise.
 
 ## Secrets — `secrets/backup.yaml` (sops, both repo age recipients)
 
 | Key | Used by | Notes |
 |-----|---------|-------|
-| `restic-repo-password` | xps: `RESTIC_PASSWORD_FILE` | **the only key to both repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sops -d secrets/backup.yaml` |
+| `restic-repo-password` | xps backup/copy; server root `xps-restic-maintenance` | **the only key to both repos** — save a Bitwarden copy (`bwu`, new item). Server root can decrypt both repos as of 2026-12-31. Retrieve: `sops -d secrets/backup.yaml` |
 | `restic-rest-password` | xps: `RESTIC_REST_PASSWORD` | HTTPS Basic Auth user `xps` via Caddy at `restic.cookiegigi.com` |
 | `restic-htpasswd` | server: `services.restic.server.htpasswd-file` | bcrypt line for user `xps`, deployed to `/run/secrets/restic-htpasswd`, owner `restic` |
 | `filen-webdav-user` / `filen-webdav-pass` | xps: the `filen webdav` proxy | plaintext; the script derives rclone's obscured form at runtime |
@@ -80,8 +109,13 @@ generations until a live restore drill passes.
 
 ## Retention
 
-- LAN repo: `forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune` every run.
-- Filen repo: same `forget` (no weekly prune — WebDAV prune rewrites packs), then on the first run of each month: `prune` + `check` on the cloud repo and `check` on the LAN repo.
+- LAN repo: root-side `xps-restic-maintenance.timer` (Sun 06:30, `Persistent`)
+  runs `forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune`
+  directly on `/backup/xps-restic`, then `check` in the first 7 days of the
+  month. The append-only REST endpoint rejects client-side deletion.
+- Filen repo: unchanged xps-side `forget --keep-weekly 8 --keep-monthly 12`
+  (no weekly prune — WebDAV prune rewrites packs), then on the first run of
+  each month: cloud `prune` + `check`. The cloud repo remains mutable by xps.
 
 ## Excludes (`restic-excludes` in `programs/backup.nix`)
 
@@ -113,6 +147,20 @@ export RESTIC_REST_USERNAME=xps
 export RESTIC_REST_PASSWORD="$(cat /run/secrets/restic-rest-password)"
 ```
 
+### Server-side LAN retention
+
+```bash
+ssh server systemctl list-timers xps-restic-maintenance*
+ssh -t server sudo systemctl start xps-restic-maintenance.service
+ssh -t server sudo journalctl -u xps-restic-maintenance -f
+ssh server curl -s localhost:9100/metrics | grep homelab_backup
+```
+
+The maintenance job reads `/run/secrets/restic-repo-password` as root and
+writes the `xps-restic-maintenance` monitor state plus
+`/run/node-exporter/backup-xps-restic-maintenance.prom`. It needs `/backup`,
+`/persist`, and `/data` mounted; `RequiresMountsFor` enforces that ordering.
+
 Away from home: phase 0 exits 75 when `restic.cookiegigi.com` is unreachable
 and the unit retries hourly (`StartLimitIntervalSec = 0`); the cloud phase
 only runs after the LAN phase, so one successful run covers both copies. The
@@ -128,6 +176,14 @@ records every run into persisted `~/.local/state/backup-monitor/`
 timer toasts when the last success is older than 2 months (weekly
 re-nag), and 3 consecutive failures toast immediately. Contract, knobs,
 and test recipes: `docs/backup-monitoring.md`.
+
+Server-side LAN retention uses the server `backup-state` contract under the
+separate job name `xps-restic-maintenance`. Its metrics live in
+`/run/node-exporter/backup-xps-restic-maintenance.prom` (the existing
+`backup.prom` remains server-restic-only), are re-emitted at boot, and feed
+the 9-day `xps_backup_maintenance_stale` Grafana alert. `/backup` was added to
+the existing Btrfs `disk_low` rule so retention failures cannot grow the HDD
+unnoticed.
 
 ## Restore
 
@@ -156,11 +212,59 @@ select a file inside that snapshot. Use `dump` for one file, or the
 `snapshotID:subfolder` syntax documented by `restic help restore` for a
 directory.
 
-The repo password is required for every path — if BW, sops and the laptop
-are all lost, the backups are unreadable by design.
+The repo password is required for every path — if Bitwarden and every sops
+deployment are lost, the backups are unreadable by design.
+
+## Activation and rollback (pending live)
+
+1. **Switch xps first** from this branch while the server is still read-write.
+   The new xps script no longer attempts LAN deletion. Run
+   `systemctl --user start restic-backup.service` and confirm both the LAN
+   snapshot and cloud copy succeed before changing the server.
+2. **Migrate existing repo modes once** (rest-server's group flag does not
+   change old modes): `ssh -t server sudo chgrp -R restic /backup/xps-restic`
+   and `ssh -t server sudo chmod -R g+rwX /backup/xps-restic`.
+3. **Switch the server second** (`make server-switch`). Confirm the deployed
+   rest-server command contains `--append-only` and
+   `--group-accessible-repos`, its umask is `0007`, the maintenance unit is
+   `root:restic` with umask `0007`, and
+   `/run/secrets/restic-repo-password` is `root:root` mode `0400`. If systemd
+   retained the old socket/service command, explicitly restart
+   `restic-rest-server.socket` and `restic-rest-server.service`.
+4. Run the xps backup, then
+   `ssh -t server sudo systemctl start xps-restic-maintenance.service`, then
+   **another REST snapshot/restore**. That last read proves the dedicated
+   `restic` user can consume root-created indexes; same-UID tests cannot
+   prove it. Verify both jobs are `ok`, the new metric series is present,
+   retention applied the existing policy, and root-created files are group
+   `restic` (`0440` files / `0770` directories).
+5. Prove deletion resistance without risking real data: use a disposable repo
+   on the same rest-server and confirm its `forget --prune` gets HTTP 403,
+   then remove the disposable repo as root. **Never run `forget` against the
+   real repo as a test.** Finish with sha256-identical single-file restores
+   from both LAN and cloud.
+6. Roll back in reverse order: disable append-only on the server **first**,
+   then restore the old xps generation. The old xps script still runs LAN
+   `forget --prune` and would fail before its cloud phase against an
+   append-only server. Rolling back only the server leaves the new xps job
+   working but stops automated LAN retention.
 
 ## Verification status
 
+- 2026-12-31 append-only + root retention (branch `vibe/backup-append-only`,
+  build-verified; live activation pending): `nix fmt` and full `nix flake
+  check` passed for all four configs; final xps/server toplevels built as
+  `f481a4xs…` / `26pdamas…`. A/B eval against main showed exactly one new
+  service, timer, sops declaration, and Grafana rule, with xps user units
+  unchanged. Throwaway rest-server 0.15.0 tests proved append-only backup,
+  lock cleanup, copy, direct local prune, checks, and byte-identical restores,
+  with snapshot deletion rejected by HTTP 403. Group-mode tests produced
+  `0660` rest-server files, `0440` direct-restic files, and `0770` directories;
+  REST restore after direct prune was byte-identical. Built-script tests
+  covered independent multi-job metrics, stale/in-flight boot emit, private
+  state modes, and maintenance success/failure/no-init/monthly paths. The
+  remaining cross-UID and live-restore proofs are explicit in the activation
+  steps above and have **not** been run.
 - 2026-12-31 Caddy HTTPS migration (stage 1 live): `nix fmt` + `nix flake
   check` green (all four configs), xps/server toplevels built, and Caddy adapt
   route assertions passed. Stage-1 server generation `5pcf79p…` and xps

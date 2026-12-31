@@ -24,6 +24,16 @@ _: {
         mode = "0400";
       };
 
+      # Root-side retention for the append-only xps LAN repo
+      # (restic-backup.nix → xps-restic-maintenance). Accepted trust
+      # expansion 2026-12-31: server root can now decrypt the xps LAN and
+      # cloud repos; automation requires the password for forget/prune.
+      "restic-repo-password" = {
+        sopsFile = ../../secrets/backup.yaml;
+        owner = "root";
+        mode = "0400";
+      };
+
       # Filen CLI auth config (home: programs/filen-sync.nix → docs/
       # filen.md). The server is headless — no Secret Service for the
       # CLI's credentials crypto key — so the daemon authenticates from

@@ -195,8 +195,12 @@
   #         through the proxy, sha256-identical round-trip.
   # Both repos share one repo password (sops: restic-repo-password; the
   # Bitwarden copy is part of the runbook — without it both repos are
-  # unreadable). `restic copy` replicates snapshots LAN → cloud so the
-  # laptop never re-reads the tree for the cloud copy.
+  # unreadable). The root-side xps-restic-maintenance job on the server also
+  # receives this password for direct local retention, so server root can
+  # decrypt both repos (accepted 2026-12-31 tradeoff for automated pruning).
+  # The LAN REST endpoint is append-only; xps cannot delete LAN snapshots.
+  # `restic copy` replicates snapshots LAN → cloud so the laptop never
+  # re-reads the tree for the cloud copy.
   # ── Monitoring foundation (docs/backup-monitoring.md) ────────────────
   # Machine-readable contract for the (future) quickshell indicator and
   # the daily freshness check. One writer per file: restic.json ←
@@ -436,14 +440,14 @@
     fi
 
     # ── Phase 1: LAN repo. First run inits the repo; a wrong password
-    # fails loudly here (snapshots errors, init finds the repo). ──
+    # fails loudly here (snapshots errors, init finds the repo). The server
+    # enforces append-only mode: this client can create snapshots but cannot
+    # delete them. Retention runs as root in xps-restic-maintenance.timer. ──
     export RESTIC_REPOSITORY="rest:$lan_rest"
     restic snapshots --quiet >/dev/null 2>&1 || restic init \
       || die "restic init/repo check failed (LAN repo)"
     restic backup /persist/home/cookiegigi --exclude-file ${resticExcludes} \
       || die "restic backup failed (LAN repo)"
-    restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune \
-      || die "restic forget/prune failed (LAN repo)"
 
     # ── Phase 2: cloud copy through the local `filen webdav` proxy.
     # The proxy runs only for this phase (trap kills it on any exit);
@@ -490,14 +494,12 @@
     restic forget --keep-weekly 8 --keep-monthly 12 \
       || die "restic forget failed (cloud repo)"
 
-    # ── Monthly-ish housekeeping (first run of the month): prune the
-    # cloud repo (WebDAV prune rewrites packs — slow, but 04:15 on the
-    # LAN is free time) and integrity-check both repos. ──
+    # ── Monthly-ish housekeeping (first run of the month): prune and check
+    # the cloud repo (WebDAV prune rewrites packs — slow, but 04:15 on the
+    # LAN is free time). LAN check rides the root maintenance job. ──
     if [ "$(date +%d)" -le 07 ]; then
       restic prune || die "restic prune failed (cloud repo)"
       restic check || die "restic check failed (cloud repo)"
-      export RESTIC_REPOSITORY="rest:$lan_rest"
-      restic check || die "restic check failed (LAN repo)"
     fi
     echo "restic-backup: done"
   '';

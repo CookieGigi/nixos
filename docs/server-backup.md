@@ -28,6 +28,22 @@ phase and stops it (plus its EXIT trap) after; it is never wanted at boot, and
 a leftover after a systemd kill is harmless: localhost-only behind its own
 basic auth.
 
+## Related xps LAN retention (2026-12-31)
+
+`modules/server/restic-backup.nix` also defines the root-side
+`xps-restic-maintenance.service` / `.timer` for the **xps** LAN repo at
+`/backup/xps-restic` (Sun 06:30, weekly 8 / monthly 12 / yearly 3, hourly
+retry). The xps REST endpoint is append-only, so this direct local job is the
+only automated LAN `forget/prune` path. It has separate monitor state,
+`backup-xps-restic-maintenance.prom`, boot emit, and a 9-day Grafana stale
+alert; it does not change the server backup set or schedule below. The job
+runs as `root:restic` with umask `0007`, matching rest-server's
+group-accessible repo modes so the REST user can read root-created files;
+the repo password remains root-only. Existing repo modes need the one-time
+migration in the activation runbook. The shared xps repo password is deployed
+to server root for this job, so server root can decrypt the xps LAN and cloud
+repos. Full trust/activation details: [restic-backup.md](restic-backup.md).
+
 ## What is in the set — and why /media is not
 
 The 2026-12-13 dedup audit (sha256, both sides) settled the deferred TODO
@@ -77,6 +93,7 @@ restore. A `pg_dump` pre-step is a possible refinement, not wired yet.
 
 | Key | File | Used by | Notes |
 |-----|------|---------|-------|
+| `restic-repo-password` | `secrets/backup.yaml` (shared with xps) | root: `xps-restic-maintenance` only | xps trust domain, not the server repo password above; server root can decrypt both xps repos as of 2026-12-31 |
 | `server-restic-repo-password` | `secrets/server-restic.yaml` (sops, both age recipients) | root: `RESTIC_PASSWORD_FILE` | **the only key to both server repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sudo SOPS_AGE_KEY_FILE=/persist/var/lib/sops-nix/key.txt sops -d secrets/server-restic.yaml` (the age key is root-only — a bare `sops -d` in a user shell has no key and fails with "Failed to get the data key", the server itself decrypts fine). Separate trust domain from the xps `restic-repo-password` |
 | `filen-webdav-user` / `filen-webdav-pass` | `secrets/backup.yaml` (shared with xps) | the proxy unit + rclone env | proxy basic auth, NOT Filen account credentials |
 
