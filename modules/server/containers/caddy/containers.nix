@@ -113,6 +113,14 @@
       }
     }
 
+    restic.cookiegigi.com {
+      route {
+        import private_only
+        # Restic authenticates with Basic Auth, not interactive SSO.
+        reverse_proxy 10.89.100.1:8200
+      }
+    }
+
     photo.cookiegigi.com {
       route {
         import private_only

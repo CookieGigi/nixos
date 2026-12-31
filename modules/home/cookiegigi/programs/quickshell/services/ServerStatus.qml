@@ -154,7 +154,7 @@ for p in /data /backup; do
 done
 echo gpu $(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu --format=csv,noheader,nounits 2>/dev/null)
 systemctl is-active restic-rest-server caddy blocky authelia jellyfin immich-server paperless home-assistant grafana prometheus podman-llama 2>/dev/null | while read st; do echo svc $st; done
-echo resticport $(timeout 3 bash -c "</dev/tcp/127.0.0.1/8200" 2>/dev/null && echo ok || echo down)
+echo resticport $(timeout 3 bash -c "</dev/tcp/10.89.100.1/8200" 2>/dev/null && echo ok || echo down)
 REMOTE`]
         stdout: StdioCollector {
             onStreamFinished: root.parseMetrics(text)

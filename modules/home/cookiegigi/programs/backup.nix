@@ -185,9 +185,9 @@
   # ── Weekly restic 3-2-1 backup (docs/restic-backup.md) ────────────────
   # Copy 1: the live tree on this laptop (/persist/home/cookiegigi —
   #         exactly the set persistence.nix curates).
-  # Copy 2: the server /backup cold tier (HDD behind medialuks) via its
-  #         restic REST server (modules/server/restic-server.nix) — the
-  #         on-site second medium, with point-in-time history Filen's
+  # Copy 2: the server /backup cold tier (HDD behind medialuks) via Caddy
+  #         HTTPS and its restic REST server (modules/server/restic-server.nix)
+  #         — the on-site second medium, with point-in-time history Filen's
   #         two-way sync cannot give.
   # Copy 3: a restic repo inside Filen 90_BACKUPS/xps-restic, reached via
   #         `filen webdav` (localhost proxy) + rclone — the offsite copy.
@@ -376,15 +376,15 @@
     # Any phase failure fails the unit (hourly retry), but the LAN repo
     # keeps the new snapshot either way.
     umask 077
-    # bash is on PATH for the /dev/tcp reachability probes below — the
-    # script's own export would otherwise shadow it (found live: the
-    # preflight ENOENT'd on bash and misreported the server as away).
-    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
+    # bash stays on PATH for the WebDAV /dev/tcp readiness probe below;
+    # the script's own export would otherwise shadow it (found live: a
+    # missing bash made a reachability preflight report the wrong state).
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.curl}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
     # Fail on the first real error (docs/backup-monitoring.md): before
     # this a failed `restic backup` still reached `echo done` and the
-    # unit exited 0 — success was a lie. The two intentional `||` chains
-    # (snapshots || init, the preflight) keep their semantics; every
-    # other fallible command dies with a message the trap records.
+    # unit exited 0 — success was a lie. The intentional `snapshots || init`
+    # chains keep their semantics; every other fallible command dies with a
+    # message the trap records.
     set -euo pipefail
     # ── Monitoring bookkeeping: the EXIT trap records the real result
     # (ok / waiting / fail) into ~/.local/state/backup-monitor/ (see
@@ -405,19 +405,34 @@
       ${backupState} finish restic "$st" "$err_msg" || true
     ' EXIT
     ${backupState} start restic
-    lan_rest="http://192.168.1.49:8200/xps"
+    lan_rest="https://restic.cookiegigi.com/xps"
+    lan_health="https://restic.cookiegigi.com/healthz"
     webdav_port=1901
 
     export RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password
     export RESTIC_REST_USERNAME=xps
     export RESTIC_REST_PASSWORD="$(cat /run/secrets/restic-rest-password)"
 
-    # ── Phase 0: preflight. Exit 75 (EX_TEMPFAIL) when the server is
-    # not reachable — away from home. The unit retries hourly until it
-    # is (catch-up-when-home). ──
-    if ! timeout 5 bash -c "exec 3<>/dev/tcp/192.168.1.49/8200" 2>/dev/null; then
-      echo "restic-backup: server REST port unreachable (away from home?) — will retry" >&2
-      exit 75
+    # ── Phase 0: preflight. Exit 75 (EX_TEMPFAIL) when the server HTTPS
+    # endpoint is unreachable — away from home. The unit retries hourly
+    # until it is (catch-up-when-home). /healthz proves Caddy reached
+    # rest-server without sending Basic Auth; TLS/routing errors stay loud. ──
+    if http_code=$(curl --silent --show-error --output /dev/null \
+      --write-out '%{http_code}' --connect-timeout 5 --max-time 10 \
+      "$lan_health"); then
+      [ "$http_code" = 204 ] \
+        || die "restic HTTPS preflight returned HTTP $http_code (expected 204)"
+    else
+      rc=$?
+      case "$rc" in
+        7 | 28)
+          echo "restic-backup: server HTTPS endpoint unreachable (away from home?) — will retry" >&2
+          exit 75
+          ;;
+        *)
+          die "restic HTTPS preflight failed (curl exit $rc)"
+          ;;
+      esac
     fi
 
     # ── Phase 1: LAN repo. First run inits the repo; a wrong password

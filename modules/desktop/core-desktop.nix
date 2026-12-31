@@ -9,7 +9,7 @@
       dns = "systemd-resolved";
     };
     hosts = {
-      "192.168.1.49" = ["zot.cookiegigi.com"];
+      "192.168.1.49" = ["zot.cookiegigi.com" "restic.cookiegigi.com"];
     };
   };
   services.resolved = {
