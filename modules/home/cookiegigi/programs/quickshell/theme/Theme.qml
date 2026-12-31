@@ -38,6 +38,14 @@ Singleton {
     // ── Convenience aliases ──────────────────────────────────
     readonly property color containerBg: root.base
     readonly property color containerAlpha: Qt.rgba(root.base.r, root.base.g, root.base.b, 0.8)
+    // Hover tint: base blended 20% toward the accentColor alias (teal), at the
+    // SAME alpha as containerAlpha — a translucent teal would replace the
+    // resting background and make the pill see-through on hover (user feedback).
+    // Derived from the color-typed alias because palette entries are string-typed.
+    readonly property color containerHover: {
+        const t = 0.2;
+        return Qt.rgba(root.base.r + (root.accentColor.r - root.base.r) * t, root.base.g + (root.accentColor.g - root.base.g) * t, root.base.b + (root.accentColor.b - root.base.b) * t, root.containerAlpha.a);
+    }
     readonly property int containerRadius: 8
     readonly property int paddingV: 6
     readonly property int paddingH: 12

@@ -11,13 +11,19 @@ Rectangle {
 
     property bool isHover: false
 
+    // Background is restColor at rest, hoverColor while hovered. Consumers
+    // needing a custom background set these properties, not color: directly
+    // (an external color: assignment would silently break the hover binding).
+    property color restColor: Theme.containerAlpha
+    property color hoverColor: Theme.containerHover
+
     signal clicked
 
     topLeftRadius: 0
     topRightRadius: 0
     bottomLeftRadius: Theme.containerRadius
     bottomRightRadius: Theme.containerRadius
-    color: Theme.containerAlpha
+    color: root.isHover ? root.hoverColor : root.restColor
 
     MouseArea {
         id: clickArea
