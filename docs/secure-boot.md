@@ -1,170 +1,141 @@
-# Secure Boot — signed chain via Lanzaboote
+# Secure Boot — signed chain via Lanzaboote (xps)
 
-Runbook for `boot.secureBootChain` (modules/common/secure-boot.nix), the
-implementation of the security-review TODO item "Deploy a signed Secure Boot
-chain". xps first (phase 1–2), server after (phase 3).
+Runbook and as-built record for `boot.secureBootChain`
+(modules/common/secure-boot.nix), the security-review TODO item "Deploy a
+signed Secure Boot chain". **Deployed and verified live on xps 2026-12-31.**
+Server rollout pending (phase 3).
+
+## Status (verified live 2026-12-31)
+
+- `bootctl status`: `Secure Boot: enabled (deployed)`, `Measured UKI: yes`,
+  `Measured OS: yes`, booted entry = signed UKI generation 414 via lanzastub.
+- `sbctl verify`: every bootable ESP artifact signed (both bootloader paths +
+  all per-generation UKIs). One expected `✗`: lzbt's own unreferenced kernel
+  copy in `EFI/nixos/` (upstream docs call unsigned kernel copies there
+  expected).
+- TPM auto-unlock re-enrolled against the post-SB PCR 7; ~2 s unlock verified
+  in journal (`Starting/Finished Cryptography Setup for cookieluks`, no
+  password-agent interaction).
+- Keys backed up offline (see Recovery).
 
 ## Why
 
 - The ESP was offline-modifiable: anyone booting a USB stick could replace the
-  bootloader/kernel and own the machine (LUKS passphrase phishing, persistent
-  implants). The `umask=0077` ESP mount (2026-12-15) only helps while the OS is
-  running. Secure Boot makes the firmware verify every boot artifact's
-  signature against enrolled keys.
-- The TPM auto-unlock token was enrolled with `--tpm2-pcrs=7` only
-  (docs/nixos-install.md §4b). PCR 7 measures Secure Boot *state* only; with SB
-  disabled it is constant, so the token bound to nothing measured. Enabling SB
-  changes PCR 7, so the old token stops working until re-enrolled — phase 1
-  handles this manually, phase 2 replaces it with a predicted pcrlock policy.
+  bootloader/kernel. The `umask=0077` ESP mount only helps while the OS runs.
+  Secure Boot makes the firmware verify every boot artifact's signature.
+- The old TPM token was `--tpm2-pcrs=7` only (docs/nixos-install.md §4b): PCR 7
+  measures SB state + key databases, so with SB disabled and factory keys it
+  bound to nothing meaningful — and any key/SB change invalidates it (seen
+  live: two passphrase prompts during deployment).
 
-## How it works (architecture)
+## How it works
 
-- Lanzaboote replaces the stock systemd-boot installer through nixpkgs'
-  `boot.loader.external` install hook: `system.build.installBootLoader` is
-  `lzbt`, which runs **at switch time on the host** and installs a
-  sbctl-signed systemd-boot plus **one signed UKI per generation** to the ESP.
-  Toplevel *builds* never need the keys; only `switch` does (and only once
-  `allowUnsigned` is off — see phase 1b).
-- Keys live in `/var/lib/sbctl` (sbctl layout), persisted via impermanence.
-  `autoGenerateKeys` creates them on first boot (`generate-sb-keys.service`,
-  conditioned on the keys dir being absent).
-- `autoEnrollKeys` exports PK/KEK/db.auth to `loader/keys/auto/` on the ESP and
-  sets `secure-boot-enroll = "force"` in loader.conf
-  (`prepare-sb-auto-enroll.service`); **systemd-boot itself enrolls the keys
-  into the firmware at the next boot** — no manual firmware-setup key entry.
-  Microsoft keys stay included (upstream default): some Option ROMs (GPU GOP
-  drivers) are Microsoft-signed and would fail to load otherwise. Tradeoff
-  accepted: the firmware also trusts Microsoft-signed bootloaders.
-- `autoReboot` is deliberately off: every reboot in this runbook is a
-  deliberate, verified step.
-- Measured boot (phase 2) uses systemd-pcrlock: the policy *predicts* PCR
-  values per generation and is re-predicted at every switch, so binding PCR 4
-  (boot loader measurements) does not break unlock on rebuilds the way a raw
-  `--tpm2-pcrs=4` enrollment would.
+- Lanzaboote replaces the stock installer via nixpkgs' `boot.loader.external`
+  hook: `system.build.installBootLoader` = `lzbt`, run **at switch time on the
+  host**, installing a sbctl-signed systemd-boot (both `EFI/systemd/` and the
+  `EFI/BOOT/BOOTX64.EFI` fallback path) plus **one signed UKI per generation**
+  in `EFI/Linux/` (auto-discovered by systemd-boot, sort-key `lanza(b)ote`,
+  newest first, `default nixos-*` resolves to the newest). Boots via
+  **lanzastub** (lzbt's custom stub). Builds never need the keys; switches do
+  (since phase 1b, a missing key fails the switch loudly).
+- Keys live in `/var/lib/sbctl` (sbctl default layout), persisted via
+  impermanence (`var-lib-sbctl.mount`).
+- **Empirical, contradicts upstream docs:** the key-minting services
+  (`generate-sb-keys`, `prepare-sb-auto-enroll`) are started by
+  switch-to-configuration at switch time, not at first boot — keys existed
+  minutes after the switch, before any reboot.
+- Microsoft keys are enrolled alongside ours (`--microsoft`) so Option ROMs
+  keep loading; tradeoff accepted: firmware also trusts MS-signed bootloaders.
 
-Verified premises on xps (2026-12-31): systemd-boot 262.2 with the
-"Enroll SecureBoot keys" feature; running kernel has `MODULE_SIG=y` without
-`SIG_FORCE` and `LOCK_DOWN_KERNEL_FORCE_NONE` (no EFI-SB-triggered lockdown),
-so **enabling SB does not break the NVIDIA driver** — but kernel modules remain
-unverified post-boot (no native module-signing in this nixpkgs pin; accepted
-limitation). fwupd is not enabled on xps; if it ever is, the lanzaboote module
-auto-signs its EFI app for capsule updates.
+## As-built deploy record (what actually happened, in order)
 
-## Phase 1 — signed chain (config merged, live window)
-
-Config state: `boot.secureBootChain.enable = true` on xps only; server import
-is inert. First switch runs with keys absent and `allowUnsigned` defaulting to
-true (it follows `autoGenerateKeys`), so the install succeeds unsigned.
-
-1. Pre-flight (sudo window):
-   - `efibootmgr -v` — note the current entries. bootctl showed the machine
-     booting via the fallback path `EFI/Boot/BootX64.efi`; the lzbt install
-     should leave a proper NVRAM entry — verify afterwards.
-   - Confirm the LUKS passphrase works (it is the recovery path for every step
-     below): the passphrase slot is never touched by any of this.
-2. `sudo nixos-rebuild switch --flake .#xps` (from the merged main). The switch
-   runs `lzbt install`: signed systemd-boot + signed UKIs are installed
-   (unsigned on this first run — keys do not exist yet). SB is still disabled
-   in firmware, so nothing changes at boot yet.
-3. Reboot. On this boot:
-   - `generate-sb-keys.service` creates the keys in `/var/lib/sbctl`.
-   - `prepare-sb-auto-enroll.service` exports the .auth files to the ESP and
-     re-runs lzbt, now signing everything.
-   - Verify: `systemctl is-active generate-sb-keys prepare-sb-auto-enroll`
-     (both active), `sudo sbctl verify` (ESP artifacts signed), and
-     `sudo ls /var/lib/sbctl/keys` (PK/KEK/db present).
-4. **Back up the keys offline before enrolling** (they are the trust root):
-   encrypt `/var/lib/sbctl` (e.g. `sudo tar -C /var/lib -czf - sbctl | age -r
-   <recipient> > sbctl-keys.tar.gz.age`) into Bitwarden as a secure note /
-   Filen `90_BACKUPS`, same pattern as `scripts/secrets-to-bw.sh`. Record where
-   the copy lives in this doc's Recovery section.
-5. Reboot. systemd-boot sees `loader/keys/auto/*.auth` +
-   `secure-boot-enroll=force` and enrolls the keys into the firmware during
-   this boot. If the firmware refuses (some Dells want "Custom Mode" or a
-   key-restore first), enter firmware setup, restore/clear factory keys, and
-   retry — the .auth files stay on the ESP.
-6. Verify SB is active: `bootctl status` must show `Secure Boot: enabled`,
-   `Measured UKI: yes`. `sudo sbctl status` should show the enrolled keys.
-   Reboot once more and confirm the machine still boots unattended (TPM
-   auto-unlock will FAIL here — expected, next step).
-7. Re-enroll the TPM token against the new PCR 7 (SB now enabled):
+1. **Switch** (gen 414): lzbt install ran with `allow-unsigned true` (keys
+   absent); switch-to-configuration started the two one-shot services
+   immediately → keys minted into `/var/lib/sbctl`, `PK/KEK/db.auth` exported
+   to `loader/keys/auto/` (with Microsoft vendor keys), lzbt re-ran and signed
+   all ESP artifacts. Journal: "systemd-boot is not signed. Replacing it with
+   a signed binary… Successfully installed Lanzaboote."
+2. **Leftover cleanup** (lzbt does NOT remove standard-installer artifacts):
+   deleted the 10 stale `loader/entries/*.conf` Type#1 entries (their kernel
+   files had already been replaced by lzbt — bootctl showed "No such file or
+   directory", so they were broken, not bootable) and the unsigned
+   `EFI/systemd/systemd-boot-fallbackx64.efi`. Left lzbt's own
+   `EFI/nixos/kernel-7.4-*.efi` + initrd copy (unreferenced; expected unsigned
+   per upstream docs). Note for globbing: root-only `/boot` needs
+   `sudo sh -c '…'` — the user shell cannot expand those globs.
+3. **Key backup** (before any firmware change): `tar /var/lib/sbctl | age` to
+   both sops recipients → Filen `/90_BACKUPS/sbctl-keys-20261231.tar.gz.age`;
+   round-trip download + decrypt with the on-machine sops key verified.
+4. **First reboot**: booted the signed UKI fine, measured boot active — but SB
+   still disabled. Cause: firmware was in **User Mode with factory Dell keys**,
+   so the boot-time enrollment (systemd-boot `secure-boot-enroll=force` + ESP
+   auth files) could not write our keys (updates must be signed with the
+   existing PK, which we don't have).
+5. **BIOS visit 1** (F2 → Secure Boot → Custom/Expert Key Management): deleted
+   PK/KEK/db (left dbx) → firmware entered Setup Mode. Reboot → **LUKS
+   passphrase prompt** (clearing keys changed PCR 7 — expected).
+6. **OS enrollment**: `sudo sbctl enroll-keys --microsoft` → success.
+   `sbctl status`: Setup Mode disabled, vendor keys = `microsoft` (factory
+   keys gone, ours + MS in).
+7. **BIOS visit 2**: Custom Mode + **Secure Boot Enable** → save. Reboot →
+   **`Secure Boot: enabled (deployed)`** + LUKS passphrase prompt again (PCR 7
+   changed a second time — expected, second and last prompt).
+8. **TPM re-enroll** (only now, against the final state):
    `sudo systemd-cryptenroll --wipe-slot=tpm2 --tpm2-device=auto --tpm2-pcrs=7
-   /dev/disk/by-partlabel/disk-main-luks` (unlock with the passphrase when
-   prompted). Reboot and confirm auto-unlock works again. This token is the
-   same weak PCR-7-only binding as before — phase 2 replaces it.
+   /dev/disk/by-partlabel/disk-main-luks` (new token slot 2, old slot 1 wiped;
+   passphrase asked once to authorize). Reboot → **auto-unlock ~2 s**, no
+   prompt. Chain complete.
 
-## Phase 1b — fail loud on missing keys (after step 6 verified)
+## Phase 1b — hardening (commit `vibe/secure-boot-phase1b`)
 
-In modules/common/secure-boot.nix set, inside the `boot.lanzaboote` attrset:
+`autoGenerateKeys`/`autoEnrollKeys`/`allowUnsigned` all false + boot editor
+false: a missing key now fails the switch loudly instead of silently minting a
+new trust root or installing unsigned artifacts; no per-boot re-enroll
+attempts; boot menu editor disabled. The next switch exercises the
+signed-install path with keys present. The ESP `loader/keys/auto/*.auth` files
+become inert (`secure-boot-enroll` drops from loader.conf) and can be deleted.
 
-```nix
-autoGenerateKeys.enable = false;
-allowUnsigned = false;
-```
+## Phase 2 — measured boot (optional, NOT enabled)
 
-Then every switch hard-fails if `/var/lib/sbctl` keys are missing instead of
-silently installing unsigned artifacts or minting a new trust root. Keep the
-offline key backup current if keys are ever rotated.
+`boot.secureBootChain.measuredBoot = { enable = true; pcrs = [ 7 ]; luksDevice
+= "/dev/disk/by-partlabel/disk-main-luks"; }` — systemd-pcrlock predicted
+policy + autoCryptenroll replaces the raw PCR-7 token. Constraint on this pin
+(systemd 262.2 < 263): `configurationLimit` capped at **4** (module sets it
+automatically). PCRs 1/2/3 flagged flaky upstream; consider adding 0 and 4
+after watching a few rebuilds. Verified as a pure flag flip via extendModules
+probe (no assertion failures, auto-cryptenroll carries the exact wipe+enroll
+command).
 
-## Phase 2 — measured boot (pcrlock + autoCryptenroll)
+## Phase 3 — server (pending)
 
-Replaces the manual PCR-7 token with a predicted policy bound to the boot
-chain, and automates the re-enrollment. Constraints on this pin
-(systemd 262.2 < 263): `configurationLimit` is capped at **4** generations
-(systemd-pcrlock limit; the module sets it automatically when the flag flips).
-PCrs 1/2/3 are flagged flaky upstream; start with `[ 7 ]`, consider adding 0
-and 4 after watching a few rebuilds.
-
-1. In hosts/xps/configuration.nix:
-   ```nix
-   boot.secureBootChain.measuredBoot = {
-     enable = true;
-     pcrs = [ 7 ]; # add 0 4 once comfortable
-     luksDevice = "/dev/disk/by-partlabel/disk-main-luks";
-   };
-   ```
-   (persistence for `/var/lib/pcrlock.d`, `/var/lib/systemd/pcrlock.json`,
-   `/var/lib/auto-cryptenroll` rides the flag automatically.)
-2. `sudo nixos-rebuild boot` (not switch — the policy is created at boot), then
-   reboot. Verify `systemctl is-active systemd-pcrlock-make-policy` is active;
-   if not, read `journalctl -b -u systemd-pcrlock-make-policy` before going
-   further.
-3. `auto-cryptenroll.service` (gated on `ConditionSecurity=uefi-secureboot`)
-   wipes the tpm2 slot and enrolls `--tpm2-pcrlock=/var/lib/systemd/pcrlock.json`
-   on the luksDevice. Verify auto-unlock on the next reboot; the passphrase
-   slot remains the recovery path. systemd-pcrlock is still experimental
-   upstream — keep the passphrase and the offline key backup.
-
-## Phase 3 — server
-
-Same module, MSI B550 firmware (fTPM). Flip `boot.secureBootChain.enable` in
-hosts/server/configuration.nix, then follow phase 1 with the server's LUKS
-device (`/dev/disk/by-partlabel/disk-main-luks` per hosts/server/disko.nix —
-verify with `lsblk` first; the server also has `medialuks`, which is NOT
-enrolled). Headless: have the LUKS passphrase and a monitor/keyboard attached
-for the enrollment reboot. `make server-switch` runs the install hook on the
-target, so keys must exist there before any post-1b switch.
+Flip `boot.secureBootChain.enable` in hosts/server/configuration.nix, then
+follow the as-built record above with the MSI B550 firmware (fTPM; expect the
+same factory-key clearing requirement). Headless: have the LUKS passphrase and
+a monitor/keyboard attached for the BIOS visits. Verify the LUKS device path
+with `lsblk` first (server also has `medialuks`, which is NOT enrolled).
+`make server-switch` runs the install hook on the target — keys must exist
+there before any switch (phase 1b semantics).
 
 ## Recovery
 
+- **Offline key backup**: Filen `/90_BACKUPS/sbctl-keys-20261231.tar.gz.age`,
+  age-encrypted to both sops recipients (`&primary` + `&backup` in
+  `.sops.yaml`); round-trip decrypt verified 2026-12-31. Restore:
+  `age -d -i <sops key> … | tar -C /var/lib -xzf -` then re-switch to re-sign.
 - **LUKS passphrase**: untouched throughout; always works.
-- **Offline key backup**: `<record where the phase-1 step-4 copy lives>`.
-  Restore with `sudo tar -C /var/lib -xzf - sbctl < backup` (decrypt first),
-  then re-run `sudo nixos-rebuild switch` to re-sign.
-- **Firmware key reset**: Dell setup → Secure Boot → restore factory keys (or
-  disable SB) boots the machine again unsigned; re-enroll from the ESP .auth
-  files afterwards. Upstream guide: lanzaboote
-  `docs/how-to-guides/disable-secure-boot.md`.
-- **Wrong/missing policy (phase 2)**: boot with the passphrase, wipe the tpm2
-  slot (`systemd-cryptenroll --wipe-slot=tpm2 <device>`), re-enroll per phase 1
-  step 7 while debugging `systemd-pcrlock-make-policy`.
+- **Firmware**: BIOS "Restore Factory Keys" undoes key changes; with SB
+  disabled in BIOS the machine always boots regardless of key state.
+- **Wrong PCR state**: boot with passphrase, re-run the step-8 cryptenroll.
 
-## Verification checklist (post-phase-1 steady state)
+## Known residuals / follow-ups
 
-- `bootctl status`: Secure Boot enabled, Measured UKI yes, loader path is
-  `EFI/systemd/systemd-bootx64.efi` (not the fallback path).
-- `sudo sbctl verify`: all ESP artifacts signed.
-- Every `nixos-rebuild switch` re-signs the new generation's UKI; old
-  generations prune at `configurationLimit` (10 in phase 1, 4 in phase 2).
-- Journal watch: the pre-existing noise filter does not cover SB messages; new
-  firmware/boot messages after enrollment are expected signal, not noise.
+- The only NVRAM boot entry points to `EFI/Boot/BOOTX64.efi` (fallback path) —
+  signed and working; optionally create a proper entry with `efibootmgr`
+  (not installed; `nix shell nixpkgs#efibootmgr`).
+- `bootctl list` shows stale "Reported by Boot Loader (absent)" entries —
+  harmless LoaderEntries efivars cruft.
+- Direct eval of `environment.persistence."/persist"` throws a
+  removed-`method`-option error on main too (pre-existing home-manager
+  `home.persistence` drift; toplevel evals/builds unaffected).
+- fwupd is not enabled on xps; if it ever is, the lanzaboote module auto-signs
+  its EFI app for capsule updates.
