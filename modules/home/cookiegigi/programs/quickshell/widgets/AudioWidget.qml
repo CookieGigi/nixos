@@ -7,10 +7,11 @@ import "../theme"
 import "../components"
 import "../services"
 
-// Combined audio widget (merges the old MediaWidget + VolumeWidget):
-// volume icon + % always; while a player is active, also the playback
-// icon + elided track title (the bar stretches to fit it — see Bar.qml's
-// Layout.fillWidth binding). Click opens the combined audio popup.
+// Combined audio widget (merges the old MediaWidget + VolumeWidget).
+// Per user call (2026-12-31): volume icon + % always; while a player is
+// active the playback icon sits immediately right of the volume icon.
+// No track title in the bar (it lives in the audio popup). Click opens
+// the combined audio popup.
 Button {
     id: root
 
@@ -37,28 +38,21 @@ Button {
         }
         spacing: 6
 
-        // ── Volume (always visible) ──
+        // Volume (always visible)
         Icon {
             text: Pipewire.defaultAudioSink?.audio.muted ? "󰝟" : ""
         }
 
-        StyledText {
-            text: Math.round((Pipewire.defaultAudioSink?.audio.volume ?? 0) * 100) + "%"
-            styledBold: true
-        }
-
-        // ── Now playing (only while a player is active) ──
+        // Playback state (only while a player is active), immediately
+        // right of the volume icon per user call
         Icon {
             visible: root.playing
             text: root.playing ? MprisService.playbackStateIcon(root.player) : ""
         }
 
         StyledText {
-            visible: root.playing
-            text: root.player != null ? (root.player.trackTitle != "" ? root.player.trackTitle : root.player.identity) : ""
-            elide: Text.ElideRight
-            Layout.fillWidth: true
-            verticalAlignment: Text.AlignVCenter
+            text: Math.round((Pipewire.defaultAudioSink?.audio.volume ?? 0) * 100) + "%"
+            styledBold: true
         }
     }
 

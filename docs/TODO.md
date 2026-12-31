@@ -157,7 +157,7 @@ registry, Caddy, and shared-network changes for separate maintenance windows.
 ## quickshell: UI/UX review (2026-12-30, from full codebase audit)
 
 ### widget regroupement (proposition in worktree)
-- [x] Bar widget regroupement redesign — done (2026-12-30, worktree branch `vibe/bar-widget-regroupement`, commits `15b3e3e`..`fc0b10e`), all three sub-parts per user call (tabs / status dot / volume + now-playing):
+- [x] Bar widget regroupement redesign — done (2026-12-30, worktree branch `vibe/bar-widget-regroupement`, commits `15b3e3e`..`fc0b10e`), all three sub-parts per user call (tabs / status dot / volume + now-playing): Design update (2026-12-31, user call): track title removed from the audio pill; playback icon moved immediately right of the volume icon (volume icon, play icon, then %); pill no longer stretches (Bar.qml Layout.fillWidth binding dropped).
   - **Monitoring**: merge `widgets/MonitorWidget.qml` + `widgets/ServerWidget.qml` into one combined widget (single popup with local + remote tabs or sections)
   - **Battery**: icon-only with color gradient by charge level — drop the "Full" text and percentage number from the bar pill (details stay in the popup)
   - **Audio**: merge `widgets/MediaWidget.qml` + `widgets/VolumeWidget.qml` into one widget — bar pill shows volume (icon + %) like today, click opens combined media+volume popup

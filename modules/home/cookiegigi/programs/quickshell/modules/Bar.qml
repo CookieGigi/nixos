@@ -244,10 +244,6 @@ Scope {
 
                 AudioWidget {
                     id: audioWidget
-                    // Stretch only while a player is active, so the
-                    // now-playing title elides instead of pushing the
-                    // other pills out; content-width otherwise.
-                    Layout.fillWidth: audioWidget.playing
                     Layout.fillHeight: true
                     screen: modelData
                 }
