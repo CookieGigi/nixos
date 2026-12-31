@@ -220,70 +220,63 @@ directory.
 The repo password is required for every path — if Bitwarden and every sops
 deployment are lost, the backups are unreadable by design.
 
-## Activation and rollback (nested-path fix pending live)
+## Activation and rollback (live 2026-12-31)
 
-Current state: xps `f481a4xs…` and server `d4liiips…` already run the
-append-only configuration. The deployed maintenance script still has the
-parent-path bug and **must not be run**. The nested-path fix changes only the
-server; no xps switch is needed for it.
+Activation is complete; the evidence is in **Verification status** below. The
+deployed server is `j37w3kxn…` from commit `85aa5f9`; its maintenance script
+and unit both use `/backup/xps-restic/xps` in `RESTIC_REPOSITORY` and
+`RequiresMountsFor`. The parent `/backup/xps-restic` remains rest-server's
+data directory, not the repository itself.
 
-1. **Deploy the nested-path fix on the server** (`make server-switch`).
-   Confirm the deployed maintenance script and unit use
-   `/backup/xps-restic/xps` in `RESTIC_REPOSITORY` and `RequiresMountsFor`.
-   Also confirm rest-server still carries `--append-only` and
-   `--group-accessible-repos` with umask `0007`, the maintenance unit is
-   `root:restic` with umask `0007`, `users.users.restic` has
-   `homeMode = "0770"`, and `/run/secrets/restic-repo-password` is
-   `root:root` mode `0400`.
-2. **Migrate existing repo modes once, after the switch** (rest-server's group
-   flag does not change old modes): `ssh -t server sudo chgrp -R restic
-   /backup/xps-restic` and `ssh -t server sudo chmod -R g+rwX
-   /backup/xps-restic` (the parent recursion covers the nested `xps` repo).
-   Verify with `ssh -t server sudo stat -c %U:%G:%a /backup/xps-restic
-   /backup/xps-restic/xps /backup/xps-restic/xps/config`: the parent and
-   nested repo root should be `0770`, and `config` should be group readable
-   (normally `0660`). Doing this after the switch matters: activation
-   reapplies `homeMode`, now declaratively fixed at `0770`, so later switches
-   preserve the parent mode instead of resetting it to `0700`.
-3. With explicit approval, run the xps backup, then
-   `ssh -t server sudo systemctl start xps-restic-maintenance.service`, then
-   **another REST snapshot/restore**. That last read proves the dedicated
-   `restic` user can consume root-created indexes; same-UID tests cannot
-   prove it. Verify both jobs are `ok`, the new metric series is present,
-   retention applied the existing policy, and root-created files are group
-   `restic` (`0440` files / `0770` directories).
-4. Prove deletion resistance without risking real data: use a disposable repo
-   on the same rest-server and confirm its `forget --prune` gets HTTP 403,
-   then remove the disposable repo as root. **Never run `forget` against the
-   real repo as a test.** Finish with sha256-identical single-file restores
-   from both LAN and cloud.
-5. Roll back in reverse order: disable append-only on the server **first**,
-   then restore the old xps generation. The old xps script still runs LAN
-   `forget --prune` and would fail before its cloud phase against an
-   append-only server. Rolling back only the server leaves the new xps job
-   working but stops automated LAN retention.
+For a future restore onto a new disk, rest-server's group flag does not change
+existing modes. After the switch, run `ssh -t server sudo chgrp -R restic
+/backup/xps-restic` and `ssh -t server sudo chmod -R g+rwX
+/backup/xps-restic`, then verify with `ssh -t server sudo stat -c %U:%G:%a
+/backup/xps-restic /backup/xps-restic/xps /backup/xps-restic/xps/config`.
+Activation reapplies `homeMode = "0770"`, so routine switches preserve the
+parent mode; the completed 2026-12-31 migration does not need repeating.
+
+Rollback, only if required, remains reverse order: disable append-only on the
+server **first**, then restore the old xps generation. The old xps script runs
+LAN `forget --prune` and would fail before its cloud phase against an
+append-only server. Rolling back only the server leaves the new xps job
+working but stops automated LAN retention.
 
 ## Verification status
 
-- 2026-12-31 nested-path fix (build-verified; server deployment pending):
-  live authenticated `HEAD /xps/config` = 200 and `HEAD /config` = 404
-  confirmed that rest-server maps the URL to `<dataDir>/xps/config`. The
-  deployed `d4liiips…` maintenance script still used the parent and has not
-  been run. Rebuilt server `j37w3kxn…`; script `7mipa2hm…` and unit
-  `c9bys0j3…` carry `/backup/xps-restic/xps` in both `RESTIC_REPOSITORY`
-  and `RequiresMountsFor`. `nix fmt`, full `nix flake check`, and
-  `git diff --check` passed. A disposable rest-server with
-  `--path <tmp>/data` and client URL `/xps` proved the config at
+- 2026-12-31 append-only + root retention — **LIVE VERIFIED** (commit
+  `85aa5f9`, server `j37w3kxn…`): the deployed script `7mipa2hm…` and unit
+  `c9bys0j3…` use `/backup/xps-restic/xps` in `RESTIC_REPOSITORY` and
+  `RequiresMountsFor`. Parent/repo/config modes are `restic:restic`
+  `0770`/`0770`/`0660`. The first authorized backup produced LAN `9794f87b`
+  and cloud `7fdef75d` in 34 s with monitor ok/cf 0. Root maintenance then
+  completed in 6 s with ok/cf 0, kept `344921da`/`6218a6a2`/`34d11507`/
+  `9794f87b`, removed only superseded `692a4b38`, repacked 2 packs, and
+  rebuilt indexes. The follow-up REST backup produced LAN `e5027680` and
+  cloud `e0657349` in 29 s with ok/cf 0, proving the `PrivateUsers=yes` REST
+  identity reads root-created files. The complete post-prune root-owned
+  listing was 4 files (2 data + 2 index), all `root:restic` mode `0440`.
+  No-cache LAN and cloud dumps of `flake.nix` from `e5027680`/`e0657349`
+  were byte-identical to source and each other, SHA-256
+  `9c8747ec415197111d1575da2d29b089cb0f1fd86ca1bb61354047722f30b1a7`.
+  An authorized live disposable repo `append-only-probe-20261231-175636-66120`
+  proved snapshot `a16b1400…` DELETE → 403 and still present afterward;
+  real `e5027680` restored identically. The user removed the probe; its
+  config HEAD is now 404 while real `/xps/config` is 200, and no WebDAV
+  process remains.
+- 2026-12-31 nested-path build/disposable verification: `nix fmt`, full
+  `nix flake check`, and `git diff --check` passed. A disposable rest-server
+  with `--path <tmp>/data` and client URL `/xps` proved the config at
   `<tmp>/data/xps/config`, two backups, DELETE 403, direct prune against the
   nested path while the server ran, one retained snapshot, a clean REST
   check, a byte-identical REST restore, and modes `0770` directories /
   `0660` REST-written files / `0440` direct-restic files. Built-script mocks
   passed success, `cat` failure, forget failure, and monthly check paths;
-  none called init. No post-change production backup or prune and no
-  cross-UID/live restore proof has been run.
+  none called init.
 - 2026-12-31 append-only + root retention — initial implementation
-  (branch `vibe/backup-append-only`; superseded by the nested-path fix above): `nix fmt` and full `nix flake
-  check` passed for all four configs; final xps/server toplevels built as
+  (branch `vibe/backup-append-only`, historical; live result above): `nix fmt`
+  and full `nix flake check` passed for all four configs; final xps/server
+  toplevels built as
   `f481a4xs…` / `26pdamas…`. A/B eval against main showed exactly one new
   service, timer, sops declaration, and Grafana rule, with xps user units
   unchanged. Throwaway rest-server 0.15.0 tests proved append-only backup,
@@ -293,8 +286,8 @@ server; no xps switch is needed for it.
   REST restore after direct prune was byte-identical. Built-script tests
   covered independent multi-job metrics, stale/in-flight boot emit, private
   state modes, and maintenance success/failure/no-init/monthly paths. The
-  remaining cross-UID and live-restore proofs are explicit in the activation
-  steps above and have **not** been run.
+  subsequent cross-UID and live-restore proofs are recorded in the
+  live-verified bullet above.
 - 2026-12-31 Caddy HTTPS migration (stage 1 live): `nix fmt` + `nix flake
   check` green (all four configs), xps/server toplevels built, and Caddy adapt
   route assertions passed. Stage-1 server generation `5pcf79p…` and xps

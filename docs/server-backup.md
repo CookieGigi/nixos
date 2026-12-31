@@ -42,10 +42,14 @@ alert; it does not change the server backup set or schedule below. The job
 runs as `root:restic` with umask `0007`, matching rest-server's
 group-accessible repo modes so the REST user can read root-created files;
 `users.users.restic.homeMode = "0770"` preserves that access across switches,
-and the repo password remains root-only. Existing repo modes need the
-one-time post-switch migration in the activation runbook. The shared xps repo
-password is deployed to server root for this job, so server root can decrypt
-the xps LAN and cloud repos. Full trust/activation details:
+and the repo password remains root-only. The one-time post-switch mode
+migration is complete: parent/repo/config are `restic:restic`
+`0770`/`0770`/`0660`, and the 4 root-created data/index files from the first
+maintenance run are `root:restic` `0440`. That run removed only superseded
+LAN snapshot `692a4b38` in 6 s with monitor ok/cf 0; the follow-up REST
+backup/restore and no-cache LAN/cloud SHA-256 drills passed. The shared xps
+repo password is deployed to server root for this job, so server root can
+decrypt the xps LAN and cloud repos. Full trust and live evidence:
 [restic-backup.md](restic-backup.md).
 
 ## What is in the set — and why /media is not
