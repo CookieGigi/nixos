@@ -7,7 +7,7 @@ import "../components"
 // Used by BrightnessWidget, NotificationWidget and TrayWidget (the audio
 // and battery widgets went icon-only / merged in the widget
 // regroupement).
-Pill {
+Button {
     id: root
 
     property string icon: ""

@@ -43,6 +43,12 @@ PopupBase {
         hoverEnabled: true
         padding: 8
         verticalPadding: 5
+        // Controls.Button sets no cursor of its own; a HoverHandler adds the
+        // pointing hand without intercepting clicks (disabled chips keep the arrow).
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+            enabled: chip.enabled
+        }
         contentItem: StyledText {
             text: chip.text
             textFormat: Text.PlainText

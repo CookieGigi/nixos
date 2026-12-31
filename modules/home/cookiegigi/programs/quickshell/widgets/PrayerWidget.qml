@@ -5,7 +5,7 @@ import "../components"
 import "../services"
 
 // Prayer widget: shows the next prayer name and time.
-Pill {
+Button {
     id: root
 
     property var screen: null

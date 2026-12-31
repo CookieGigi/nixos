@@ -4,7 +4,7 @@ import "../components"
 import "../services"
 
 // Clock widget: a pill displaying the current time.
-Pill {
+Button {
     property var screen: null
 
     implicitWidth: timeText.implicitWidth + Theme.paddingH * 2
