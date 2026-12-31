@@ -1,17 +1,7 @@
 import QtQuick
-import "../theme"
 
 // Interactive pill button with hover background and pointer cursor.
-// Emits clicked() on press.
+// Hover tracking and clicked() are inherited from Pill's own MouseArea.
 Pill {
-    id: root
-
-    MouseArea {
-        anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
-
-        onClicked: {
-            root.clicked();
-        }
-    }
+    cursorShape: Qt.PointingHandCursor
 }

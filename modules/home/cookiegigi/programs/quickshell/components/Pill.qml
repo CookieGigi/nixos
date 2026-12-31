@@ -17,6 +17,10 @@ Rectangle {
     property color restColor: Theme.containerAlpha
     property color hoverColor: Theme.containerHover
 
+    // Cursor shape while hovered. Clickable consumers set this (Button sets
+    // Qt.PointingHandCursor); plain pills keep the default arrow.
+    property int cursorShape: Qt.ArrowCursor
+
     signal clicked
 
     topLeftRadius: 0
@@ -29,6 +33,7 @@ Rectangle {
         id: clickArea
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: root.cursorShape
 
         onEntered: {
             isHover = true;
