@@ -146,7 +146,12 @@ in {
 
     persistence."/persist" = {
       directories = [
-        ".thunderbird"
+        # 0700: cookies.sqlite + stored logins (TODO security review:
+        # home/persistence confidentiality).
+        {
+          directory = ".thunderbird";
+          mode = "0700";
+        }
       ];
     };
   };

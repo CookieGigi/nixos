@@ -9,7 +9,12 @@
 
   home.persistence."/persist" = {
     directories = [
-      ".vibe"
+      # 0700: session logs + transcripts (TODO security review:
+      # home/persistence confidentiality).
+      {
+        directory = ".vibe";
+        mode = "0700";
+      }
     ];
   };
 }

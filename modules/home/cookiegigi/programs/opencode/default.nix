@@ -48,11 +48,4 @@ in {
       };
     }
     // skillDirs;
-
-  home.persistence."/persist" = {
-    directories = [
-      ".local/share/opencode"
-      ".local/state/opencode"
-    ];
-  };
 }

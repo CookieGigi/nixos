@@ -65,4 +65,15 @@ in {
   imports = [./default.nix];
 
   xdg.configFile."opencode/opencode.json".source = lib.mkForce opencodeJson;
+
+  # Declared here (not in default.nix, which xps also imports): the xps
+  # side declares these 0700 in persistence.nix (TODO security review:
+  # home/persistence confidentiality); the server keeps the impermanence
+  # default until its own review.
+  home.persistence."/persist" = {
+    directories = [
+      ".local/share/opencode"
+      ".local/state/opencode"
+    ];
+  };
 }

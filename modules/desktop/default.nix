@@ -7,6 +7,7 @@
     ./bluetooth.nix
     ./clipboard/wclip.nix
     ./greetd.nix
+    ./home-confidentiality.nix
     ./nix-ld.nix
     ./ssh.nix
     ./niri.nix

@@ -5,7 +5,12 @@
 
   home.persistence."/persist" = {
     directories = [
-      ".codex"
+      # 0700: auth tokens + session transcripts (TODO security review:
+      # home/persistence confidentiality).
+      {
+        directory = ".codex";
+        mode = "0700";
+      }
     ];
   };
 }

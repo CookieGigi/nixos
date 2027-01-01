@@ -223,8 +223,16 @@ in {
 
   home.persistence."/persist" = {
     directories = [
-      ".mozilla"
-      ".config/mozilla"
+      # 0700: cookies.sqlite / places.sqlite hold session tokens and
+      # history (TODO security review: home/persistence confidentiality).
+      {
+        directory = ".mozilla";
+        mode = "0700";
+      }
+      {
+        directory = ".config/mozilla";
+        mode = "0700";
+      }
     ];
   };
 
