@@ -38,9 +38,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    mistral-vibe.url = "github:mistralai/mistral-vibe/v3.2.9";
-
-    devenv.url = "github:cachix/devenv/v2.2.2";
+    mistral-vibe.url = "github:mistralai/mistral-vibe/v3.2.10";
 
     quadlet-nix.url = "github:SEIAROTg/quadlet-nix";
 

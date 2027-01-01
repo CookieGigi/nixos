@@ -25,7 +25,6 @@
     ./codex.nix
     ./mistral-vibe.nix
     ./obsidian.nix
-    ./devenv.nix
     ./nixvim.nix
     ./gpg.nix
     ./neomutt.nix
