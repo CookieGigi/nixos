@@ -8,7 +8,7 @@
 
   # Locks only while running on battery; a no-op when plugged into AC.
   # Falls back to locking when no battery status can be read.
-  idleLock = pkgs.writeShellScript "idle-lock" ''
+  idleLockBattery = pkgs.writeShellScript "idle-lock-battery" ''
     set -uo pipefail
 
     lock_on_battery() {
@@ -22,6 +22,29 @@
     }
 
     if lock_on_battery; then
+      exec ${qs} -n -c lockscreen
+    fi
+  '';
+
+  # Mirror of idleLockBattery for AC power: locks only when a battery
+  # status is readable and none reports discharging. A no-op on battery
+  # (the 300 s timeout already locked) and when no battery status can be
+  # read (a battery-less machine is covered by the battery script's
+  # fallback at 300 s).
+  idleLockAc = pkgs.writeShellScript "idle-lock-ac" ''
+    set -uo pipefail
+
+    lock_on_ac() {
+      local found=0 status
+      for status in /sys/class/power_supply/BAT*/status; do
+        [ -r "$status" ] || continue
+        found=1
+        [ "$(cat "$status")" = "Discharging" ] && return 1
+      done
+      [ "$found" -eq 1 ]
+    }
+
+    if lock_on_ac; then
       exec ${qs} -n -c lockscreen
     fi
   '';
@@ -44,15 +67,23 @@ in {
       enable = true;
       timeouts = [
         {
-          # Monitors off on any power source, before the battery-only
-          # lock below; niri wakes them on the next input. Absolute
+          # Monitors off on any power source, before the power-state
+          # locks below; niri wakes them on the next input. Absolute
           # path: the swayidle unit's PATH holds only bash.
           timeout = 180;
           command = "${pkgs.niri}/bin/niri msg action power-off-monitors";
         }
         {
+          # Battery: lock after 300 s idle.
           timeout = 300;
-          command = "${idleLock}";
+          command = "${idleLockBattery}";
+        }
+        {
+          # AC: lock after 900 s idle. The battery script no-ops on AC
+          # and this one no-ops on battery, so exactly one lock fires
+          # per power source.
+          timeout = 900;
+          command = "${idleLockAc}";
         }
       ];
       events.before-sleep = "${qs} -n -c lockscreen";
