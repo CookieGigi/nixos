@@ -52,12 +52,15 @@
       RequiresMountsFor = "/srv/sync/83_BOOKS";
     };
     containerConfig = {
-      image = "ghcr.io/bookorbit/bookorbit:3.12.0";
+      image = "ghcr.io/bookorbit/bookorbit:3.14.0";
       name = "bookorbit";
       networks = ["bookorbit.network"];
       volumes = [
         "/persist/bookorbit/app:/data"
-        "/srv/sync/83_BOOKS:/books"
+        # ro mirrors the host bind (drive-ingest.nix): only the sync daemon
+        # writes the mirror. Pair with the app's "Read-only library" setting
+        # (library File updates) so metadata edits stay in the database.
+        "/srv/sync/83_BOOKS:/books:ro"
       ];
       environmentFiles = ["/run/secrets/bookorbit-app-env"];
       environments = {

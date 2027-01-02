@@ -1,5 +1,31 @@
 # Changelog
 
+## 2027-01-02 — server: bookorbit 3.12.0 → 3.14.0
+
+App image bumped two upstream releases (3.13.0, 3.14.0); the database pin
+(`pgvector/pgvector:1.0.0-pg18`) is unchanged — upstream states no PostgreSQL
+upgrade is required for either release. The `/books` volume gains `:ro`,
+matching the host's read-only bind of the sync mirror (drive-ingest.nix) and
+the jellyfin/immich precedent.
+
+Notable since 3.12.0: BnF metadata provider, CAWPILE ratings, magazines,
+rebuilt dashboard/stats pages, Obsidian vault sync tool (3.13); Discover
+suggestions + book requests, reading Timeline, KOReader offline + custom
+headers, French story guides with build-hours scheduling, natural title
+sorting (3.14). Both releases carry security fixes (3.14: SSRF, archive
+bomb, path escape, OIDC administration, EPUB sandbox).
+
+Feature enablement is app-side (Settings), not declared here. Recommended
+post-deploy steps: enable "Read-only library" in the library's File updates
+settings, run the collation check from upstream docs/POSTGRES_COLLATION.md
+(3.13+ warns on mismatch; the versioned DB pin makes drift unlikely), and
+verify the Authelia OIDC login. Read-aloud was evaluated and rejected:
+publishing writes the generated EPUB into the book folder, which is the
+read-only mirror. Notification channels (ntfy/Apprise/…) arrive in the
+first release after 3.14.0 — revisit then.
+
+Not yet deployed (pending `make server-switch`).
+
 ## 2026-12-14 — server: AI stack re-enabled behind a GPU-ownership switch
 
 The AI stack (llama + speaches + open-webui) stays off boot autostart —
