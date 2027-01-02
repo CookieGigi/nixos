@@ -9,7 +9,27 @@
       dns = "systemd-resolved";
     };
     hosts = {
-      "192.168.1.49" = ["zot.cookiegigi.com" "restic.cookiegigi.com"];
+      # blocky customDNS names (modules/server/containers/blocky/container.nix).
+      # cookiegigi.com is DNSSEC-signed, so blocky's unsigned local answers can
+      # never pass resolved's fail-closed validation (DNSSEC=true): resolve
+      # these via /etc/hosts, which bypasses DNS entirely. Keep in sync with
+      # the customDNS mapping.
+      "192.168.1.49" = [
+        "auth.cookiegigi.com"
+        "llama-cpp.cookiegigi.com"
+        "search.cookiegigi.com"
+        "docling.cookiegigi.com"
+        "photo.cookiegigi.com"
+        "zot.cookiegigi.com"
+        "blocky.cookiegigi.com"
+        "grafana.cookiegigi.com"
+        "bookorbit.cookiegigi.com"
+        "homeassistant.cookiegigi.com"
+        "openwebui.cookiegigi.com"
+        "paperless.cookiegigi.com"
+        "jellyfin.cookiegigi.com"
+        "restic.cookiegigi.com"
+      ];
     };
   };
   services.resolved = {
