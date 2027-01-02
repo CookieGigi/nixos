@@ -53,6 +53,19 @@ Exclusions in effect:
 `modules/home/cookiegigi/programs/filen-sync.nix`, rebuild, then
 `systemctl --user restart filen-sync`.
 
+Accepted exposure — screenshot auto-upload (xps security review,
+2027-01-02, user call): the niri screenshot scripts
+(`screenshot-region`/`screenshot-full`, `programs/niri/default.nix`) write
+captures straight into `80_PHOTOS/Screenshots`, so anything visible on
+screen at capture time reaches the cloud and the server mirror within
+~90 s, with no per-capture consent. Accepted: Filen is end-to-end
+encrypted, the drive is deliberately the canonical library, and local perms
+are tight (dir 0700 / files 0600 via the home-confidentiality umask). The
+dir also receives phone screenshots down from the cloud, and pair `ignore`
+rules are bidirectional — excluding it would kill that flow; the local-dir
+alternatives (persisted dir + explicit upload helper) were declined for
+friction. Record: `docs/TODO.md` security review.
+
 ## Machine bring-up
 
 The daemon starts with `default.target` and retries every 10 s until it
