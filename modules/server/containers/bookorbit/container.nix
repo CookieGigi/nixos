@@ -55,6 +55,9 @@
       image = "ghcr.io/bookorbit/bookorbit:3.14.0";
       name = "bookorbit";
       networks = ["bookorbit.network"];
+      # OIDC issuer resolves like LAN clients do: through the Caddy front
+      # door, not container DNS (immich/zot/paperless/open-webui precedent).
+      addHosts = ["auth.cookiegigi.com:192.168.1.49"];
       volumes = [
         "/persist/bookorbit/app:/data"
         # ro mirrors the host bind (drive-ingest.nix): only the sync daemon
@@ -77,6 +80,10 @@
         PGID = "200";
         NODE_MAX_OLD_SPACE_SIZE = "auto";
         LIBRARY_BROWSE_ROOT = "/books";
+        # The OIDC issuer resolves to private 192.168.1.49; upstream refuses
+        # private/local issuers unless allowed. Trusted homelab: Caddy
+        # private_only gates the front door to LAN/VPN.
+        OIDC_ALLOW_LOCAL_ISSUERS = "true";
       };
       runInit = true;
       readOnly = true;
