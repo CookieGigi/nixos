@@ -284,11 +284,20 @@ working but stops automated LAN retention.
   upload ops through the native backend), full `restic check` "no errors
   were found", monitor `ok`/cf 0 (`restic ok 792s` in events.log).
   Restore drill: `restic dump 45bf96dd …/flake.nix` sha256
-  `4083c3c1…b55376` byte-identical to the local source. **Pending (user):
-  merge + `sudo nixos-rebuild switch --flake .#xps`** (deploys the
-  `filen-backup-auth` sops secret + the new script; the desktop daemon's
-  `.filen-cli-auth-config` symlink deliberately keeps dangling), then the
-  server switch + first server run (see docs/server-backup.md).
+  `4083c3c1…b55376` byte-identical to the local source. **→ merged +
+  deployed 2027-01-02**: merge `6773f2c` (clean, no conflicts with the
+  parallel bookorbit commits); xps switch live-verified —
+  `/run/current-system` = `3l37cj128…` (the verified toplevel),
+  `/run/secrets/filen-backup-auth` deployed `cookiegigi 0400`, old
+  webdav secrets gone from `/run/secrets`, the desktop daemon's
+  `.filen-cli-auth-config` symlink still dangling + `filen-sync`
+  active, deployed service = script `b8qw47zn…`. **Deployed service run
+  exit 0 in 60 s** through the real sops secret: LAN snapshot
+  `340ab401` (parent `abd6a87f`), cloud copy 3/3 packs → `c522ae14`,
+  forget per policy, monthly check clean, monitor `ok`/cf 0
+  (`restic ok 60s` in events.log). Server switch verified over ssh
+  (see docs/server-backup.md); the server's first native-path run
+  rides today's Sat 06:00 timer.
 
 - 2026-12-31 append-only + root retention — **LIVE VERIFIED** (commit
   `85aa5f9`, server `j37w3kxn…`): the deployed script `7mipa2hm…` and unit

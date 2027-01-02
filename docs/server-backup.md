@@ -190,9 +190,20 @@ server are all lost, the backups are unreadable by design.
   declarations of `filen-webdav-user`/`filen-webdav-pass` removed. A/B evals
   vs main: systemd.services −`filen-webdav-proxy` only, sops secrets −the
   two webdav creds only, all other ExecStart store paths byte-identical.
-  **Pending: `make server-switch` (user sudo window) + first manual run** —
-  the native path itself is proven on xps (identical blob, identical
-  backend); the server repo `90_BACKUPS/server-restic` uses the same route
+  **→ switch deployed + verified 2027-01-02** (over ssh):
+  `/run/current-system` = `5k71wjgh…` (merged main incl. the bookorbit
+  OIDC commits), `filen-webdav-proxy.service` gone, no listener on
+  1902, old webdav secrets gone from `/run/secrets`, deployed script
+  `qm56qhdns…` (the A/B-verified build), `/run/secrets/filen-auth-config`
+  present, `filen-sync` user unit active (one transient restart at
+  switch time from an unrelated CLI update-check network error, stable
+  since). **Still pending: the first native-path run** — today's Sat
+  06:00 timer fires the new script automatically, or
+  `sudo systemctl start server-restic-backup.service` manually;
+  verify after via `/run/node-exporter/backup.prom` (last_success
+  timestamp) + the unit journal. The native path itself is proven on
+  xps (identical blob, identical backend, deployed service run green);
+  the server repo `90_BACKUPS/server-restic` uses the same route
   shape with its own repo password.
 - The proxy + rclone + `restic copy` route itself was validated live from xps
   on 2026-12-06 (see [restic-backup.md](restic-backup.md)); this job reuses
