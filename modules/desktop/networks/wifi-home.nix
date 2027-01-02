@@ -8,11 +8,16 @@
         type = "wifi";
         autoconnect = true;
         permissions = "";
-        # Strict validated DNS-over-TLS on THIS link only (nm-settings
-        # connection.dns-over-tls: 2 = yes/strict). Per-link, so away-from-home
-        # profiles keep their DHCP DNS untouched — the global resolved
-        # DNSOverTLS stays off because links inherit it.
-        dns-over-tls = 2;
+        # DoT on THIS link only (per-link, so away-from-home profiles keep
+        # their DHCP DNS untouched — the global resolved DNSOverTLS stays off
+        # because links inherit it). Value 1 = opportunistic: NM 1.58 strips
+        # the #hostname from ipv4.dns before pushing to resolved (proven live
+        # 2027-01-02), so profile-strict (2) validates the cert against a bare
+        # IP → hostname mismatch → NO DNS. The dispatcher script
+        # (cencurut-dot-strict.nix) re-pushes the SNI name + strict mode on
+        # every connect; this value is the safe fallback if it ever fails
+        # (encrypted-unauthenticated instead of no DNS).
+        dns-over-tls = 1;
       };
       wifi = {
         mode = "infrastructure";
@@ -26,10 +31,13 @@
       ipv4 = {
         method = "auto";
         # Ignore DHCP-provided DNS (router/ISP) so this link resolves only
-        # through blocky. The '#hostname' suffix (nm-settings ipv4.dns syntax)
-        # is the DoT server name resolved validates the certificate against.
-        # Semicolon-joined string, not a list: the ensureProfiles INI
-        # generator (pkgs.formats.ini default) cannot render list values.
+        # through blocky. The '#hostname' suffix is the DoT server name
+        # resolved validates the certificate against — NM 1.58 strips it when
+        # pushing to resolved (the dispatcher in cencurut-dot-strict.nix
+        # re-pushes it); kept so a future NM that passes it through
+        # auto-upgrades the link to strict. Semicolon-joined string, not a
+        # list: the ensureProfiles INI generator (pkgs.formats.ini default)
+        # cannot render list values.
         ignore-auto-dns = true;
         dns = "192.168.1.49#blocky.cookiegigi.com;";
       };

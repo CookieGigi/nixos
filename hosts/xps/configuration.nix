@@ -5,6 +5,7 @@
     ./disko.nix
     ../../modules/desktop
     ../../modules/desktop/networks/wifi-home.nix
+    ../../modules/desktop/networks/cencurut-dot-strict.nix
     ../../modules/home
     ../../modules/ai
     ./power.nix

@@ -9,19 +9,32 @@ Branch `vibe/xps-network-exposure`.
 - **Home wifi only, per-link.** The `Cencurut` NM profile
   (`modules/desktop/networks/wifi-home.nix`) resolves exclusively through
   blocky: `ipv4.ignore-auto-dns=true` + `dns=192.168.1.49#blocky.cookiegigi.com;`
-  + `connection.dns-over-tls=2` (strict). The `#hostname` suffix is the DoT
-  server name resolved validates the certificate against (nm-settings
-  ipv4.dns syntax, verified accepted by NM 1.58.1). `ipv6.ignore-auto-dns=true`
-  drops the DHCPv6 resolvers too.
+  + per-link DoT. `ipv6.ignore-auto-dns=true` drops the DHCPv6 resolvers too.
 - **Per-link, never global.** resolved's global `DNSOverTLS` stays off:
   every link inherits the global setting, so strict globally would break
   away-from-home wifi whose DHCP resolver lacks DoT. Away profiles keep
   their DHCP DNS exactly as before (plaintext).
+- **NM strips the `#hostname` — dispatcher re-pushes it.** NM 1.58 accepts
+  the `ip#hostname` syntax in the keyfile but drops the name before pushing
+  DNS servers to resolved (proven live 2027-01-02: resolved received bare
+  `192.168.1.49` + strict → cert hostname mismatch → no DNS). The dispatcher
+  script `modules/desktop/networks/cencurut-dot-strict.nix` (installed to
+  `/etc/NetworkManager/dispatcher.d/90-cencurut-dot-strict`, root 0755) runs
+  on every Cencurut up/renew event and re-pushes
+  `resolvectl dns <if> '192.168.1.49#blocky.cookiegigi.com'` +
+  `resolvectl dnsovertls <if> yes` — resolvectl accepts the `ip#SNI` syntax
+  (resolvectl(1)).
+- **Safe fallback.** The profile's own `connection.dns-over-tls = 1`
+  (opportunistic): if the dispatcher ever fails or NM changes behavior, the
+  link degrades to encrypted-unauthenticated DoT instead of no DNS (the
+  strict+bare-IP failure mode is a full DNS outage — proven live).
 - **DNSSEC=true globally** (`modules/desktop/core-desktop.nix`) — fail-closed
   validation, inherited by away links too (accepted risk; runtime escape
-  hatch: `resolvectl dnssec <link> no`). Viability proven pre-change:
-  RRSIGs survive every resolver in the set (router, ISP IPv6, link-local,
-  blocky direct — `dig +dnssec sigok.verteiltesysteme.net`).
+  hatch: `resolvectl dnssec <link> no`). Proven working end-to-end through
+  blocky 2027-01-02: `sigok.verteiltesysteme.net` authenticates,
+  `sigfail.verteiltesysteme.net` is rejected ("DNSSEC validation failed").
+  Note: unsigned zones (e.g. archlinux.org — no DS record) correctly show
+  "authenticated: no" while still resolving.
 - **LLMNR + mDNS disabled globally** — LAN-multicast name protocols, no
   consumer repo-wide (no avahi, no `.local` refs; server-side HA mDNS
   discovery is unaffected).
@@ -44,10 +57,12 @@ Branch `vibe/xps-network-exposure`.
   (`acme.nix`) + Cloudflare DNS-01, reusing the zone token Caddy uses
   (sops secret `cloudflare-dnszone-token` → template `blocky-acme-env` →
   `/run/secrets/blocky-acme-env`, `CLOUDFLARE_DNS_API_TOKEN`, 0400 root).
-  Publicly trusted → xps strict DoT validates against the system trust
-  store; no local CA, no cert material in sops. Renewal:
+  Publicly trusted → strict DoT validates against the system trust store;
+  no local CA, no cert material in sops. Renewal:
   `acme-renew-blocky.cookiegigi.com.timer`; `reloadServices` restarts
-  blocky on renewal.
+  blocky on renewal. Live 2027-01-02: issued in 16 s at first server
+  switch, chain ISRG Root X2 → Root YE → YE1 → blocky.cookiegigi.com,
+  `openssl s_client -verify_hostname` returns 0 (ok).
 - **postRun copy**: ACME state dirs are `0750 acme:*` — not traversable by
   the container process. The postRun (root, on every issuance/renewal)
   copies `fullchain.pem`+`key.pem` into `/persist/blocky/certs`
@@ -56,7 +71,7 @@ Branch `vibe/xps-network-exposure`.
   unique in config and free on the live server).
 - **`/var/lib/acme` persisted** (server root is tmpfs) — account key, lego
   state, minica CA; without it every boot would re-issue.
-- **First boot**: blocky is ordered `Wants`/`After`
+- **Ordering**: blocky is `Wants`/`After`
   `acme-order-renew-blocky.cookiegigi.com.service` (the lego issuance
   service — NOTE: `acme-blocky.cookiegigi.com.service` is only the minica
   self-signed placeholder, do not order against it). If ACME fails (no
@@ -71,21 +86,39 @@ Branch `vibe/xps-network-exposure`.
 2. Server first: `make server-switch` (issues the cert; watch
    `journalctl -u acme-order-renew-blocky.cookiegigi.com -f` — success looks
    like "Installing new certificate" + the postRun copy; check
-   `ls -la /persist/blocky/certs` and `systemctl is-active blocky`).
+   `sudo ls -la /persist/blocky/certs` and `systemctl is-active blocky`).
 3. xps: `sudo nixos-rebuild switch --flake .#xps`, then reactivate the home
-   profile so NM pushes the new per-link DNS/DoT settings:
-   `nmcli con up Cencurut` (brief wifi reconnect).
+   profile so NM pushes the per-link DNS settings and the dispatcher fires:
+   `sudo nmcli con up Cencurut` (brief wifi reconnect). **Must be sudo**:
+   the wifi psk is agent-owned (`psk-flags=1`) and served by
+   `nm-file-secret-agent` running as root — NM only consults root-run agents
+   for root/system-initiated activations (nixpkgs#577135), so a plain-user
+   `nmcli con up` fails with "No agents were available" AND drops the
+   currently-working connection in the process (learned live 2027-01-02).
+   Boot autoconnect is a system request and always works; a reboot is an
+   equally valid alternative.
 
 ## Verify (post-switch)
 
 ```sh
-resolvectl status            # Global: -LLMNR -mDNS, DNSSEC=yes;
-                             # link wlp0s20f3: +DNSOverTLS, DNS server 192.168.1.49#blocky.cookiegigi.com
-resolvectl query sigok.verteiltesysteme.net    # must resolve, "Data is authenticated: yes"
-resolvectl query sigfail.verteiltesysteme.net  # must FAIL (bogus signature rejected)
-resolvectl query grafana.cookiegigi.com         # customDNS still works via DoT
-dig +tls @192.168.1.49 archlinux.org            # DoT listener answers (from xps)
+resolvectl status            # link wlp0s20f3 must show:
+                             #   DNS Servers: 192.168.1.49#blocky.cookiegigi.com
+                             #   Protocols: +DNSOverTLS (strict, set by dispatcher)
+                             # Global: -LLMNR -mDNS, DNSSEC=yes
+resolvectl query sigok.verteiltesysteme.net    # resolves, "authenticated: yes"
+resolvectl query sigfail.verteiltesysteme.net  # FAILS: "DNSSEC validation failed"
+resolvectl query grafana.cookiegigi.com         # customDNS via DoT → 192.168.1.49
+resolvectl query archlinux.org                  # resolves, "authenticated: no"
+                                               # (unsigned zone — correct)
+# encrypted transport check: any query on the Cencurut link must say
+# "acquired via local or encrypted transport: yes"
 ```
+
+If the link shows a bare `192.168.1.49` without `#blocky.cookiegigi.com`,
+the dispatcher did not fire — check
+`journalctl -u NetworkManager | grep dispatcher` and run the script by hand:
+`sudo /etc/NetworkManager/dispatcher.d/90-cencurut-dot-strict wlp0s20f3 up`
+(with `CONNECTION_ID=Cencurut` in the environment).
 
 ## Server-off behavior (known caveat, verify once)
 
@@ -95,20 +128,18 @@ only "if no other DNS server information is known" — so fallback may NOT
 cover a configured-but-dead server. Test once (user terminal, polkit):
 
 ```sh
-resolvectl dns wlp0s20f3 192.0.2.1 && resolvectl domain wlp0s20f3 '~.'
+sudo resolvectl dns wlp0s20f3 192.0.2.1 && sudo resolvectl domain wlp0s20f3 '~.'
 resolvectl query archlinux.org        # answered via FallbackDNS? note result
-resolvectl revert wlp0s20f3; nmcli con up Cencurut   # restore
+sudo resolvectl revert wlp0s20f3; sudo nmcli con up Cencurut   # restore
 ```
 
-If DNS dies with the server off and that is unacceptable, options: NM
-dispatcher failover script (switch profile DNS to the router when blocky:853
-is unreachable), or accept + document. Today's router→blocky forwarding has
-the same server dependency, so this may be no regression — confirm with the
-test above.
+If DNS dies with the server off and that is unacceptable, options: extend
+the dispatcher with a reachability check that falls back to the router DNS,
+or accept + document. Today's router→blocky forwarding has the same server
+dependency, so this may be no regression — confirm with the test above.
 
 ## Rollback
 
 Revert the merge (or `nixos-rebuild switch --rollback` on both hosts). xps
 returns to DHCP DNS via the router; the server keeps the ACME state
-(harmless) — optionally `podman exec blocky ...` no cleanup needed, the DoT
-listener simply loses its xps client.
+(harmless) — the DoT listener simply loses its xps client.
