@@ -1,5 +1,18 @@
 # Changelog
 
+## 2027-01-02 — server: cloudflare tunnel → declarative locally-managed ingress
+
+Tunnel migrated from dashboard-managed (token) to locally managed. Ingress
+routes for auth/photo/bookorbit (→ `https://127.0.0.1:8443` with
+`originServerName` per host, `http_status:404` catch-all) are now declared in
+`modules/server/cloudflared.nix` and enforced by the flake — the dashboard can
+no longer reroute them. New tunnel `homelab`
+(`a267ae2d-cd47-45e7-8e3a-89e300558f19`), credentials via sops
+(`cloudflared-tunnel-credentials`, LoadCredential; unit sandboxing unchanged,
+`--no-autoupdate` kept). DNS CNAMEs remain dashboard-side. Status at commit:
+switch + DNS cutover + old-tunnel retirement pending; old token secret kept in
+secrets.yaml as rollback until verified. Runbook: docs/cloudflare-tunnel.md.
+
 ## 2027-01-02 — server: bookorbit 3.12.0 → 3.14.0
 
 App image bumped two upstream releases (3.13.0, 3.14.0); the database pin

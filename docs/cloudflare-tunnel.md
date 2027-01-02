@@ -1,37 +1,38 @@
 # Cloudflare Tunnel Entry Point
 
-The server runs a remotely managed Cloudflare Tunnel using a SOPS-protected token.
-Its dashboard routes are not declared in this repository. Caddy has a separate
-HTTPS listener on host loopback port 8443, published only as `127.0.0.1:8443`.
-Only `auth.cookiegigi.com`, `photo.cookiegigi.com` and `bookorbit.cookiegigi.com`
-have routes on that listener.
+The server runs a locally managed Cloudflare Tunnel (migrated 2027-01-02 from
+the dashboard-managed token tunnel). Ingress routes are declared in
+`modules/server/cloudflared.nix` and enforced by this flake — the dashboard
+can no longer reroute them. Caddy has a separate HTTPS listener on host
+loopback port 8443, published only as `127.0.0.1:8443`. Only
+`auth.cookiegigi.com`, `photo.cookiegigi.com` and `bookorbit.cookiegigi.com`
+have routes on that listener, mirrored as ingress rules in the tunnel config.
 The normal 80/443 listeners are published only on `192.168.1.49` and retain
 their private-network policy for LAN use. SSH is allowed through the host
 firewall only from `192.168.1.0/24` and loopback, not public IPv6 addresses.
 
-## Dashboard Cutover
+## DNS Cutover
 
-After deploying the server configuration, set **only** these public hostnames in
-the Cloudflare Tunnel dashboard:
+Routing is declared in `modules/server/cloudflared.nix` (ingress rules with
+`originServerName` per hostname, so origin TLS verification works even though
+the service URL uses a loopback IP; `noTLSVerify` stays off, and a
+`http_status:404` catch-all rejects anything unlisted). The dashboard only
+holds the **DNS records** — three CNAMEs pointing at the tunnel:
 
-| Public hostname | Service URL | TLS origin server name |
-| --- | --- | --- |
-| `auth.cookiegigi.com` | `https://127.0.0.1:8443` | `auth.cookiegigi.com` |
-| `photo.cookiegigi.com` | `https://127.0.0.1:8443` | `photo.cookiegigi.com` |
-| `bookorbit.cookiegigi.com` | `https://127.0.0.1:8443` | `bookorbit.cookiegigi.com` |
+| Hostname | CNAME target |
+| --- | --- |
+| `auth.cookiegigi.com` | `a267ae2d-cd47-45e7-8e3a-89e300558f19.cfargotunnel.com` |
+| `photo.cookiegigi.com` | `a267ae2d-cd47-45e7-8e3a-89e300558f19.cfargotunnel.com` |
+| `bookorbit.cookiegigi.com` | `a267ae2d-cd47-45e7-8e3a-89e300558f19.cfargotunnel.com` |
 
-Keep TLS certificate verification enabled (do not enable `noTLSVerify`). Caddy
-obtains certificates with Cloudflare DNS-01; wait for all certificates
-to be available before cutting over. Set the TLS origin server name for each
-route so certificate verification works even though the service URL uses a
-loopback IP.
+Caddy obtains certificates with Cloudflare DNS-01; wait for all certificates
+to be available before cutting over.
 
-Remove any previous tunnel hostname or wildcard routes to the regular Caddy
-listener (`:80` or `:443`), including routes using the internal domain names as
-origins. Do not use an HTTP catch-all or a wildcard public hostname. A dashboard
-operator with permission to change the tunnel can point it back at normal Caddy
-or another local service: the allowlist on 8443 does **not** prevent that.
-Restrict dashboard access and rotate the tunnel token if it is compromised.
+Do not point any record at the regular Caddy listener (`:80` or `:443`), at
+internal domain names, or at a wildcard/HTTP catch-all. Dashboard access still
+matters: an operator can repoint the CNAMEs at a different tunnel. Restrict
+dashboard access, enforce account MFA, and rotate the tunnel credentials if
+compromised.
 
 Do not put a generic Cloudflare Access login in front of these hostnames without
 testing OIDC callbacks, discovery, application APIs and mobile clients. Authelia
@@ -46,6 +47,10 @@ to backends.
 
 ## Verification
 
+- On the server, `journalctl -u cloudflared` shows the registered ingress
+  rules at startup (three hostnames plus the `http_status:404` catch-all);
+  the module in `modules/server/cloudflared.nix` is the declared source of
+  truth.
 - From the server, request each origin with its corresponding SNI and Host, e.g.
   `curl --resolve auth.cookiegigi.com:8443:127.0.0.1 https://auth.cookiegigi.com:8443/`.
 - Request an unlisted hostname on 8443 and confirm it receives no application
@@ -73,8 +78,8 @@ can connect to loopback, and LAN clients can still access the normal listeners.
   `isolate=true` to block traffic between them. In Podman 5 this applies only
   when both bridges opt in; it does not block access to other, non-isolated
   bridges or act as an outbound destination allowlist.
-- Rotating the SOPS tunnel token restarts `cloudflared.service` so its systemd
-  credential is refreshed. Quadlet services still need explicit restarts.
+- Rotating the SOPS tunnel credentials restarts `cloudflared.service` so its
+  systemd credential is refreshed. Quadlet services still need explicit restarts.
 - Immich password login is intentionally retained. Public photo access is **not
   MFA-only**; use strong unique passwords and review sessions and API keys.
 
@@ -93,10 +98,11 @@ direct access to the server's public addresses, not just Cloudflare hostnames.
 
 ### Remaining Risks
 
-- The remotely managed tunnel can still be rerouted by a Cloudflare administrator
-  to other local origins. Enforce account MFA, minimum dashboard permissions, the
-  three-route allowlist above, and verified origin TLS. These dashboard settings
-  cannot be verified or enforced by this flake.
+- Ingress routing is enforced by this flake (locally managed tunnel), but the
+  DNS CNAMEs remain dashboard-side: a Cloudflare administrator can repoint
+  them at a different tunnel or origin. Enforce account MFA, minimum dashboard
+  permissions, and verified origin TLS. The tunnel credentials JSON is as
+  sensitive as the old token — keep it sops-encrypted and rotate on compromise.
 - Zot requires native publisher authentication once its credential is bootstrapped
   and the updated service is deployed; see [Zot Registry Security](zot-security.md).
   Caddy is pinned to the digest recorded by the authenticated custom-image push.
