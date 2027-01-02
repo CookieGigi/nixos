@@ -12,8 +12,12 @@ The Authelia client already exists in `configuration.yml` (added in 90fa056
 - Require PKCE with `S256`.
 - `scopes: [openid, profile, email, groups]`.
 - `authorization_policy: two_factor`.
-- Exact redirect URI: `https://bookorbit.cookiegigi.com/oauth2-callback`.
-  Add `bookorbit://oauth2-callback` as a second URI if the iOS app is used.
+- Exact redirect URIs: `https://bookorbit.cookiegigi.com/oauth2-callback` (web)
+  and `bookorbit://oauth2-callback` (native apps — added 2027-01-02 after the
+  Android app's authorize request was rejected with invalid_request; upstream
+  OIDC docs / issue #1517). Server-side acceptance of the custom-scheme
+  callback on 3.14.0 is unverified — upstream PR #554 (extra redirect URIs)
+  was closed unmerged, so the app may still fail at the BookOrbit callback.
 
 No Authelia change is needed for the web flow.
 

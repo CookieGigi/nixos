@@ -126,6 +126,10 @@ identity_providers:
         pkce_challenge_method: S256
         redirect_uris:
           - https://bookorbit.cookiegigi.com/oauth2-callback
+          # Native apps (Android/iOS) complete OIDC via this custom-scheme callback
+          # (upstream OIDC docs, issue #1517); Authelia rejected the Android app's
+          # authorize request on 2027-01-02 without it.
+          - bookorbit://oauth2-callback
         scopes: [openid, profile, email, groups]
         response_types: [code]
         grant_types: [authorization_code]
