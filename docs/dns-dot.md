@@ -112,9 +112,21 @@ true`, both user calls). Branch `vibe/xps-network-exposure`.
    `journalctl -u acme-order-renew-blocky.cookiegigi.com -f` — success looks
    like "Installing new certificate" + the postRun copy; check
    `sudo ls -la /persist/blocky/certs` and `systemctl is-active blocky`).
-   The switch also recreates blocky with `dnssec.validate: true` — watch
+   **Then restart blocky explicitly — the switch does NOT do it.**
+   `nixos-rebuild switch` deploys the new unit file (daemon-reload
+   regenerates it — `systemctl cat blocky` shows the new config path) but
+   does not restart quadlet-generated services on content-only `.container`
+   changes (proven live 2027-01-02: the switch deployed the new config
+   while the blocky process kept running since the previous switch with
+   the old config in memory, and the delv poisoning probe still failed
+   pre-fix). Run `ssh -t server 'sudo systemctl restart blocky'` (or on the
+   server: `sudo systemctl restart blocky`), then confirm the restart took:
+   `systemctl show blocky -p ActiveEnterTimestamp` must be newer than the
+   switch. Only then is `dnssec.validate: true` live — watch
    `sudo journalctl -u blocky -f` for validation errors (EDE codes); the
    first query per zone is slower (DNSKEY/DS chain lookups, cached 1 h).
+   The same gap applies to every quadlet service (see the TODO side-find
+   item on `make server-switch`).
 3. xps: `sudo nixos-rebuild switch --flake .#xps`, then reactivate the home
    profile so NM pushes the per-link DNS settings and the dispatcher fires:
    `sudo nmcli con up Cencurut` (brief wifi reconnect). **Must be sudo**:
