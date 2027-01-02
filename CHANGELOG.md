@@ -15,16 +15,22 @@ headers, French story guides with build-hours scheduling, natural title
 sorting (3.14). Both releases carry security fixes (3.14: SSRF, archive
 bomb, path escape, OIDC administration, EPUB sandbox).
 
-Feature enablement is app-side (Settings), not declared here. Recommended
-post-deploy steps: enable "Read-only library" in the library's File updates
-settings, run the collation check from upstream docs/POSTGRES_COLLATION.md
-(3.13+ warns on mismatch; the versioned DB pin makes drift unlikely), and
-verify the Authelia OIDC login. Read-aloud was evaluated and rejected:
-publishing writes the generated EPUB into the book folder, which is the
-read-only mirror. Notification channels (ntfy/Apprise/…) arrive in the
-first release after 3.14.0 — revisit then.
+Feature enablement is app-side (Settings), not declared here. Read-aloud was
+evaluated and rejected: publishing writes the generated EPUB into the book
+folder, which is the read-only mirror. Notification channels
+(ntfy/Apprise/…) arrive in the first release after 3.14.0 — revisit then.
 
-Not yet deployed (pending `make server-switch`).
+Deployed 2027-01-02 via `make server-switch` and verified live (units active,
+ExecStart shows 3.14.0 + `/books:ro`, app HTTP 200, update check current).
+The new collation health check then flagged a real mismatch: the database was
+initialized under Bookworm glibc 2.36 while the pinned `1.0.0-pg18` image is
+Trixie-based (glibc 2.41) — the image had changed underneath the data before
+the pin, so a versioned tag alone did not prevent drift. Repaired per
+upstream docs/POSTGRES_COLLATION.md (verified backup, REINDEX DATABASE,
+ALTER DATABASE … REFRESH COLLATION VERSION); the post-restart startup log
+shows no warning. Runbook: docs/bookorbit-collation-repair.md. Still open on
+the app side: enable "Read-only library" in the library's File updates
+settings and verify the Authelia OIDC login.
 
 ## 2026-12-14 — server: AI stack re-enabled behind a GPU-ownership switch
 
