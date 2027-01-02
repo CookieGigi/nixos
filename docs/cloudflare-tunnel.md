@@ -1,9 +1,14 @@
 # Cloudflare Tunnel Entry Point
 
 The server runs a locally managed Cloudflare Tunnel (migrated 2027-01-02 from
-the dashboard-managed token tunnel). Ingress routes are declared in
-`modules/server/cloudflared.nix` and enforced by this flake — the dashboard
-can no longer reroute them. Caddy has a separate HTTPS listener on host
+the dashboard-managed token tunnel; migration verified the same day — old
+tunnel deleted, DNS records recreated with `cloudflared tunnel route dns`).
+Ingress routes are declared in `modules/server/cloudflared.nix` and enforced by
+this flake — the dashboard can no longer reroute them. Lesson from the
+migration: the old tunnel's dashboard routes kept winning until it was
+deleted (edge returned 525 while the new connector's metrics showed zero
+requests), so delete old tunnels promptly when migrating. Caddy has a separate
+HTTPS listener on host
 loopback port 8443, published only as `127.0.0.1:8443`. Only
 `auth.cookiegigi.com`, `photo.cookiegigi.com` and `bookorbit.cookiegigi.com`
 have routes on that listener, mirrored as ingress rules in the tunnel config.
@@ -79,7 +84,12 @@ can connect to loopback, and LAN clients can still access the normal listeners.
   when both bridges opt in; it does not block access to other, non-isolated
   bridges or act as an outbound destination allowlist.
 - Rotating the SOPS tunnel credentials restarts `cloudflared.service` so its
-  systemd credential is refreshed. Quadlet services still need explicit restarts.
+  systemd credential is refreshed. Raw-quadlet containers (caddy, authelia,
+  immich, zot) do NOT pick up `.container`/Caddyfile changes on switch — run
+  `sudo systemctl daemon-reload && sudo systemctl restart <unit>` on the server
+  after changing them (learned 2027-01-02: caddy kept serving the pre-bookorbit
+  Caddyfile through two switches). quadlet-nix containers (bookorbit) auto-restart
+  via their config-hash drop-in.
 - Immich password login is intentionally retained. Public photo access is **not
   MFA-only**; use strong unique passwords and review sessions and API keys.
 

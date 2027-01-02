@@ -16,8 +16,11 @@ The Authelia client already exists in `configuration.yml` (added in 90fa056
   and `bookorbit://oauth2-callback` (native apps — added 2027-01-02 after the
   Android app's authorize request was rejected with invalid_request; upstream
   OIDC docs / issue #1517). Server-side acceptance of the custom-scheme
-  callback on 3.14.0 is unverified — upstream PR #554 (extra redirect URIs)
-  was closed unmerged, so the app may still fail at the BookOrbit callback.
+  callback on 3.14.0 verified the same day (Android app login works end to
+  end); upstream PR #554 (extra redirect URIs) was closed unmerged but is not
+  needed in practice. Raw-quadlet reminder: authelia needs a manual restart
+  after this config change (`systemctl daemon-reload && systemctl restart
+  authelia.service` on the server).
 
 No Authelia change is needed for the web flow.
 

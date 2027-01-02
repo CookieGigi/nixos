@@ -9,9 +9,16 @@ routes for auth/photo/bookorbit (→ `https://127.0.0.1:8443` with
 no longer reroute them. New tunnel `homelab`
 (`a267ae2d-cd47-45e7-8e3a-89e300558f19`), credentials via sops
 (`cloudflared-tunnel-credentials`, LoadCredential; unit sandboxing unchanged,
-`--no-autoupdate` kept). DNS CNAMEs remain dashboard-side. Status at commit:
-switch + DNS cutover + old-tunnel retirement pending; old token secret kept in
-secrets.yaml as rollback until verified. Runbook: docs/cloudflare-tunnel.md.
+`--no-autoupdate` kept). DNS CNAMEs remain dashboard-side. Verified 2027-01-02:
+switch done, DNS records recreated via `cloudflared tunnel route dns`, old
+dashboard-managed tunnel deleted, all three hostnames serving publicly. Two
+operational lessons recorded: the old tunnel's control-plane routes kept
+winning until it was deleted (edge 525 while the new connector's metrics
+showed zero requests), and raw-quadlet units (caddy, authelia) need a manual
+`systemctl daemon-reload && systemctl restart <unit>` after config changes —
+they do not recreate on switch, unlike quadlet-nix units (bookorbit) which
+auto-restart via their config-hash drop-in. Old token secret retired from
+secrets.yaml the same day. Runbook: docs/cloudflare-tunnel.md.
 
 ## 2027-01-02 — server: bookorbit 3.12.0 → 3.14.0
 
@@ -41,9 +48,13 @@ Trixie-based (glibc 2.41) — the image had changed underneath the data before
 the pin, so a versioned tag alone did not prevent drift. Repaired per
 upstream docs/POSTGRES_COLLATION.md (verified backup, REINDEX DATABASE,
 ALTER DATABASE … REFRESH COLLATION VERSION); the post-restart startup log
-shows no warning. Runbook: docs/bookorbit-collation-repair.md. Still open on
+shows no warning. Runbook: docs/bookorbit-collation-repair.md. OIDC login via
+Authelia verified the same day on web, mobile browser and the Android app
+(native `bookorbit://oauth2-callback` registered in the Authelia client);
+password login disabled (`DISABLE_LOCAL_AUTH=true`), so access is MFA-only.
+Public exposure via the Cloudflare tunnel verified on mobile. Still open on
 the app side: enable "Read-only library" in the library's File updates
-settings and verify the Authelia OIDC login.
+settings.
 
 ## 2026-12-14 — server: AI stack re-enabled behind a GPU-ownership switch
 
