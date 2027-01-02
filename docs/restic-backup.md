@@ -15,9 +15,17 @@ three copies on two media with one offsite:
 
 Copy 3 rides `restic copy` from the LAN repo — the laptop never re-reads
 the tree for the cloud copy, only missing blobs go over the uplink. The
-cloud repo is reached through `filen webdav` (localhost:1901; started and
-killed by the backup script; its `--w-user/--w-password` are proxy-specific
-sops credentials, not Filen account credentials) + rclone's webdav backend.
+cloud repo is reached through rclone's **native `filen` backend** — no
+local proxy since 2027-01-02 (docs/TODO.md security review, branch
+`vibe/webdav-proxy-elimination`): the backend talks straight to the Filen
+API, authenticating with the email + password + apiKey fields of the Filen
+CLI auth config (sops `filen-backup-auth`, `secrets/filen.yaml` — the same
+blob the server's filen-sync daemon uses; the SDK derives the account
+master key from the password, the apiKey replaces the interactive login).
+No loopback listener to pre-bind/sniff, no port, no credentials in argv
+(process env is owner-readable only, unlike cmdline). The old route
+(`filen webdav` on localhost:1901 + rclone's webdav backend with
+proxy-specific sops credentials) was retired with it.
 `90_BACKUPS/` is sync-ignored, so repo files never land in `~/Sync`.
 
 Why restic over btrbk (decision 2026-12-06): client-side encryption under a
@@ -68,7 +76,7 @@ btrfs send/receive would need root on both ends and ships plaintext. btrbk remai
 | `restic-repo-password` | xps backup/copy; server root `xps-restic-maintenance` | **the only key to both repos** — save a Bitwarden copy (`bwu`, new item). Server root can decrypt both repos as of 2026-12-31. Retrieve: `sops -d secrets/backup.yaml` |
 | `restic-rest-password` | xps: `RESTIC_REST_PASSWORD` | HTTPS Basic Auth user `xps` via Caddy at `restic.cookiegigi.com` |
 | `restic-htpasswd` | server: `services.restic.server.htpasswd-file` | bcrypt line for user `xps`, deployed to `/run/secrets/restic-htpasswd`, owner `restic` |
-| `filen-webdav-user` / `filen-webdav-pass` | xps: the `filen webdav` proxy | plaintext; the script derives rclone's obscured form at runtime |
+| `filen-backup-auth` | xps: rclone native filen backend (cloud phase) | the Filen CLI auth config blob — `secrets/filen.yaml`, key `filen-auth-config` (same blob as the server's filen-sync daemon; deployed under a different name so the desktop CLI symlink keeps dangling). The script extracts email/password/apiKey and derives rclone's obscured form at runtime. The old `filen-webdav-user`/`filen-webdav-pass` entries still sit encrypted in `secrets/backup.yaml` (root-only age key prevents user-side edits) but are no longer declared anywhere — harmless, sops-nix only deploys declared secrets |
 
 Two auth layers protect the LAN repo: HTTPS Basic Auth (bcrypt) + restic's
 client-side repo password. Filen already requires the account itself. When
@@ -201,14 +209,13 @@ restic -r rest:https://restic.cookiegigi.com/xps \
 # whole tree
 restic -r rest:https://restic.cookiegigi.com/xps restore latest --target /tmp/restored
 
-# cloud-only restore (server down): start the proxy, then
-filen webdav --w-user "$(cat /run/secrets/filen-webdav-user)" \
-  --w-password "$(cat /run/secrets/filen-webdav-pass)" \
-  --w-hostname 127.0.0.1 --w-port 1901 &
-export RCLONE_CONFIG_FILEN_TYPE=webdav RCLONE_CONFIG_FILEN_URL=http://127.0.0.1:1901
-export RCLONE_CONFIG_FILEN_VENDOR=other
-export RCLONE_CONFIG_FILEN_USER="$(cat /run/secrets/filen-webdav-user)"
-export RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$(cat /run/secrets/filen-webdav-pass)")"
+# cloud-only restore (server down): native backend, no proxy to start
+auth_config=$(base64 -d /run/secrets/filen-backup-auth)
+export RCLONE_CONFIG_FILEN_TYPE=filen
+export RCLONE_CONFIG_FILEN_EMAIL=$(jq -r .email <<<"$auth_config")
+export RCLONE_CONFIG_FILEN_PASSWORD=$(rclone obscure "$(jq -r .password <<<"$auth_config")")
+export RCLONE_CONFIG_FILEN_API_KEY=$(rclone obscure "$(jq -r .apiKey <<<"$auth_config")")
+unset auth_config
 restic -r rclone:FILEN:90_BACKUPS/xps-restic snapshots
 ```
 
@@ -243,6 +250,45 @@ append-only server. Rolling back only the server leaves the new xps job
 working but stops automated LAN retention.
 
 ## Verification status
+
+- 2027-01-02 webdav proxy eliminated (branch `vibe/webdav-proxy-elimination`,
+  docs/TODO.md security item) — cloud phase now rides rclone's native
+  `filen` backend (password mode: email + password + apiKey from the sops
+  `filen-backup-auth` blob = `secrets/filen.yaml` key `filen-auth-config`).
+  Premise findings that shaped the design: the backend's API-key-only auth
+  is impossible (the SDK derives the master key from the password in every
+  auth version — rclone v1.76.1 `backend/filen/filen.go` → filen-sdk-go
+  v0.0.42 `NewWithAPIKey`); the `password="INTERNAL"` TSConfig mode hits a
+  CLI-v0.0.36-vs-SDK-v0.0.42 format mismatch (export gives PKIX public
+  keys, the SDK parses PKCS#1); password mode needs no RSA parsing at all.
+  Feasibility proven read-only before any edit: native listing of
+  `90_BACKUPS/xps-restic` identical to `filen ls` (config/data/index/keys/
+  locks/snapshots), same snapshot IDs (`e0657349`…), and a `restic dump`
+  of `flake.nix` from `e0657349` sha256 `9c8747ec…f30b1a7` — byte-identical
+  to the value the webdav path produced on 2026-12-31. The server's
+  deployed blob (`/run/secrets/filen-auth-config`) is field-for-field
+  identical to a fresh `filen export-auth-config`, so the existing
+  `secrets/filen.yaml` serves both hosts (shared primary age key) — no new
+  secret material. A/B evals vs main: xps sops secrets −`filen-webdav-user`/
+  −`filen-webdav-pass` +`filen-backup-auth` (key rename, owner cookiegigi
+  0400); server systemd.services −`filen-webdav-proxy` only, sops secrets
+  −the two webdav creds only; all other unit ExecStart store paths
+  byte-identical (mail-backup, freshness-check, xps-restic-maintenance,
+  backup-metrics-emit). Built scripts carry no listener/port/argv creds.
+  **Live run 2027-01-02 (built script, only the not-yet-deployed
+  `/run/secrets/filen-backup-auth` path sed-redirected to the verified
+  blob): exit 0 in 792 s** — LAN snapshot `abd6a87f`, cloud copy 98/98
+  packs through the native backend (snapshots `45bf96dd` + re-copied
+  `d113a8ac`), forget kept 5 / removed the 1 duplicate per policy,
+  monthly prune repacked 124.678 MiB + removed 20 old packs (delete and
+  upload ops through the native backend), full `restic check` "no errors
+  were found", monitor `ok`/cf 0 (`restic ok 792s` in events.log).
+  Restore drill: `restic dump 45bf96dd …/flake.nix` sha256
+  `4083c3c1…b55376` byte-identical to the local source. **Pending (user):
+  merge + `sudo nixos-rebuild switch --flake .#xps`** (deploys the
+  `filen-backup-auth` sops secret + the new script; the desktop daemon's
+  `.filen-cli-auth-config` symlink deliberately keeps dangling), then the
+  server switch + first server run (see docs/server-backup.md).
 
 - 2026-12-31 append-only + root retention — **LIVE VERIFIED** (commit
   `85aa5f9`, server `j37w3kxn…`): the deployed script `7mipa2hm…` and unit

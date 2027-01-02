@@ -76,7 +76,7 @@ the weights are downloaded by the model downloaders in
 /backup/
 ├── server-restic/             # restic repo — copy 2 of the weekly server job
 │                              #   (docs/server-backup.md; copy 3 is the Filen
-│                              #   cloud repo via the webdav proxy)
+│                              #   cloud repo via rclone's native filen backend)
 ├── xps-restic/                # the xps job's LAN repo (docs/restic-backup.md)
 └── media-snapshots/           # stub — the btrbk /media item predates the
                                #   retirement and is moot for a weights-only

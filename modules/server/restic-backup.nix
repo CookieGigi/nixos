@@ -13,9 +13,12 @@
   #           xps job, whose copy 2 is this box's HDD)
   #   Copy 3: rclone:FILEN:90_BACKUPS/server-restic on the Filen drive —
   #           the offsite copy, reached exactly like xps reaches its
-  #           cloud repo: a localhost `filen webdav` proxy + rclone's
-  #           webdav backend. `restic copy` replicates local → cloud so
-  #           only missing blobs ride the uplink.
+  #           cloud repo: rclone's native filen backend (no local proxy
+  #           since 2027-01-02 — the backend talks straight to the Filen
+  #           API from the sops filen-auth-config blob, so no loopback
+  #           listener and no credentials in argv). `restic copy`
+  #           replicates local → cloud so only missing blobs ride the
+  #           uplink.
   # /media is deliberately NOT in the set: the 2026-12-13 dedup audit
   # (sha256 both sides) found 81.22 GiB of it byte-identical to the
   # Filen drive and the rest (a 39.8 GiB album zip) 99.92% identical;
@@ -39,9 +42,6 @@
   # rest-server's dataDir is the parent; the REST URL /xps selects this
   # subrepository (confirmed in handlers.go and live HEAD /xps/config vs /config).
   xpsRepoDir = "/backup/xps-restic/xps";
-  # xps's backup uses 1901 on its own loopback; keeping the ports
-  # distinct makes shared runbooks unambiguous about which proxy.
-  webdavPort = "1902";
 
   backupState = pkgs.writeShellScript "backup-state" ''
     set -u
@@ -197,27 +197,13 @@
     tmp
   '';
 
-  # The localhost webdav proxy for the cloud phase. Runs as cookiegigi
-  # (User= on the unit) so the CLI uses the data dir that
-  # filen-sync.service keeps authenticated — its ExecStartPre maintains
-  # the sops auth-config symlink in ~/.config/filen-cli (docs/filen.md
-  # bring-up). --w-user/--w-password are the proxy's own basic-auth
-  # credentials (sops filen-webdav-user/pass, shared with the xps job),
-  # NOT Filen account credentials.
-  webdavProxy = pkgs.writeShellScript "filen-webdav-proxy" ''
-    exec ${pkgs.filen-cli}/bin/filen webdav \
-      --w-user "$(cat /run/secrets/filen-webdav-user)" \
-      --w-password "$(cat /run/secrets/filen-webdav-pass)" \
-      --w-hostname 127.0.0.1 --w-port ${webdavPort}
-  '';
-
   resticScript = pkgs.writeShellScript "server-restic-backup" ''
     # Phase order mirrors the xps job: local snapshot first (never
     # depends on the network), cloud copy second. Any phase failure
     # fails the unit (hourly retry) but the local repo keeps the new
     # snapshot either way.
     umask 077
-    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin"
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.jq}/bin"
     set -euo pipefail
     err_msg=""
     die() {
@@ -225,12 +211,10 @@
       echo "server-restic-backup: $*" >&2
       exit 1
     }
-    # The trap stops the proxy even on failure paths; the EXIT trap
-    # records the real result into the monitor state (a systemd kill
-    # bypasses it — the leftover "running" state is visible via the
-    # homelab_backup_running metric).
+    # The EXIT trap records the real result into the monitor state (a
+    # systemd kill bypasses it — the leftover "running" state is visible
+    # via the homelab_backup_running metric).
     trap 'rc=$?
-      ${pkgs.systemd}/bin/systemctl stop filen-webdav-proxy.service 2>/dev/null || true
       st=fail
       if [ "$rc" -eq 0 ]; then st=ok; fi
       ${backupState} finish server-restic "$st" "$err_msg" || true
@@ -263,29 +247,29 @@
     restic forget --keep-weekly 8 --keep-monthly 12 --keep-yearly 3 --prune \
       || die "restic forget/prune failed (local repo)"
 
-    # ── Phase 2: cloud copy through the localhost `filen webdav`
-    # proxy (own unit, started/stopped around this phase). ──
-    ${pkgs.systemd}/bin/systemctl start filen-webdav-proxy.service \
-      || die "could not start filen-webdav-proxy.service"
-    up=0
-    for _ in $(seq 60); do
-      if timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/${webdavPort}" 2>/dev/null; then
-        up=1
-        break
-      fi
-      sleep 1
-    done
-    if [ "$up" != 1 ]; then
-      die "filen webdav proxy did not come up in 60s"
-    fi
-
-    wd_user=$(cat /run/secrets/filen-webdav-user)
-    wd_pass=$(cat /run/secrets/filen-webdav-pass)
-    export RCLONE_CONFIG_FILEN_TYPE=webdav
-    export RCLONE_CONFIG_FILEN_URL="http://127.0.0.1:${webdavPort}"
-    export RCLONE_CONFIG_FILEN_VENDOR=other
-    export RCLONE_CONFIG_FILEN_USER="$wd_user"
-    export RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$wd_pass")"
+    # ── Phase 2: cloud copy through rclone's native filen backend
+    # (no local proxy — same design as the xps job, verified there live
+    # 2027-01-02). Auth material is the sops filen-auth-config blob
+    # (secrets/filen.yaml, deployed for the filen-sync daemon); the root
+    # script reads the same tmpfs copy. Password mode: the SDK derives
+    # the account master key from the password (server-side salt) and
+    # the apiKey replaces the interactive login. ──
+    [ -s /run/secrets/filen-auth-config ] \
+      || die "filen auth config missing (/run/secrets/filen-auth-config)"
+    auth_config=$(base64 -d /run/secrets/filen-auth-config) \
+      || die "filen auth config is not valid base64"
+    f_email=$(jq -er .email <<<"$auth_config") \
+      || die "filen auth config: no email field"
+    f_password=$(jq -er .password <<<"$auth_config") \
+      || die "filen auth config: no password field"
+    f_apikey=$(jq -er .apiKey <<<"$auth_config") \
+      || die "filen auth config: no apiKey field"
+    unset auth_config
+    export RCLONE_CONFIG_FILEN_TYPE=filen
+    export RCLONE_CONFIG_FILEN_EMAIL="$f_email"
+    export RCLONE_CONFIG_FILEN_PASSWORD="$(rclone obscure "$f_password")"
+    export RCLONE_CONFIG_FILEN_API_KEY="$(rclone obscure "$f_apikey")"
+    unset f_email f_password f_apikey
 
     # Cloud repo first, secondary-repo env second: restic rejects
     # --from-* for anything but `copy` (xps rehearsal finding), so the
@@ -305,7 +289,7 @@
       || die "restic forget failed (cloud repo)"
 
     # ── Monthly-ish housekeeping (first run of the month): prune the
-    # cloud repo (WebDAV prune rewrites packs — slow, but Saturday
+    # cloud repo (prune rewrites packs — slow, but Saturday
     # 06:00 is free time) and integrity-check both repos. ──
     if [ "$(date +%d)" -le 07 ]; then
       restic prune || die "restic prune failed (cloud repo)"
@@ -314,7 +298,6 @@
       restic check || die "restic check failed (local repo)"
     fi
 
-    ${pkgs.systemd}/bin/systemctl stop filen-webdav-proxy.service || true
     echo "server-restic-backup: done"
   '';
 
@@ -359,22 +342,6 @@
   '';
 in {
   systemd.services = {
-    # Localhost webdav proxy for the cloud phase — started and stopped
-    # by the backup script (and its EXIT trap), never wanted at boot.
-    # User= reuses the filen-sync-maintained auth state (see
-    # webdavProxy). Left over after a systemd kill it is harmless:
-    # localhost-only behind its own basic auth.
-    filen-webdav-proxy = {
-      description = "Local filen webdav proxy for the restic cloud phase";
-      wantedBy = [];
-      serviceConfig = {
-        User = "cookiegigi";
-        Type = "simple";
-        ExecStart = webdavProxy;
-        Restart = "no";
-      };
-    };
-
     # Re-emit both backup job gauges at boot: /run is tmpfs, so the prom
     # files (written only on job transitions) are absent after every reboot
     # until the next weekly run — the Grafana stale alerts need the series
@@ -432,7 +399,7 @@ in {
     server-restic-backup = {
       description = "Weekly restic 3-2-1 backup of /persist (docs/server-backup.md)";
       # Hourly retry forever on failure — the offsite copy must not
-      # stay a week behind because of one flaky proxy start.
+      # stay a week behind because of one flaky cloud phase.
       unitConfig.StartLimitIntervalSec = 0;
       serviceConfig = {
         Type = "oneshot";

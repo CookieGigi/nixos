@@ -41,8 +41,8 @@ Exclusions in effect:
   header, config tar snapshots, credentials). Intentionally **not** mirrored
   to either client; it is served by the backup tooling instead: the restic
   repos `xps-restic` (xps job, `docs/restic-backup.md`) and `server-restic`
-  (server job, `docs/server-backup.md`) ride the same localhost `filen
-  webdav` + rclone route; see also `docs/backup-secrets.md`.
+  (server job, `docs/server-backup.md`) ride rclone's native `filen`
+  backend (no local proxy since 2027-01-02); see also `docs/backup-secrets.md`.
 - All dotfiles (`excludeDotFiles`), so Filen's `/.filen` metadata and the
   daemon-written `.filenignore` stay local/cloud-internal and never
   round-trip through the sync.
