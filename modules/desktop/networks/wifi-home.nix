@@ -8,6 +8,11 @@
         type = "wifi";
         autoconnect = true;
         permissions = "";
+        # Strict validated DNS-over-TLS on THIS link only (nm-settings
+        # connection.dns-over-tls: 2 = yes/strict). Per-link, so away-from-home
+        # profiles keep their DHCP DNS untouched — the global resolved
+        # DNSOverTLS stays off because links inherit it.
+        dns-over-tls = 2;
       };
       wifi = {
         mode = "infrastructure";
@@ -18,7 +23,20 @@
         # Supplied by the system nm-file-secret-agent, not a desktop keyring.
         psk-flags = "1";
       };
-      ipv4 = {method = "auto";};
+      ipv4 = {
+        method = "auto";
+        # Ignore DHCP-provided DNS (router/ISP) so this link resolves only
+        # through blocky. The '#hostname' suffix (nm-settings ipv4.dns syntax)
+        # is the DoT server name resolved validates the certificate against.
+        # Semicolon-joined string, not a list: the ensureProfiles INI
+        # generator (pkgs.formats.ini default) cannot render list values.
+        ignore-auto-dns = true;
+        dns = "192.168.1.49#blocky.cookiegigi.com;";
+      };
+      ipv6 = {
+        method = "auto";
+        ignore-auto-dns = true;
+      };
     };
 
     secrets.entries = [

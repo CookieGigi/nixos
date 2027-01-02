@@ -59,6 +59,15 @@
     ports:
       dns: 53
       http: 4000
+      # DoT listener — cert/key mounted from /persist/blocky/certs (copied
+      # there by the ACME postRun, see acme.nix). Before the first issuance
+      # the dir is empty and blocky crash-loops on Restart=always until the
+      # Let's Encrypt cert lands (self-healing, server resolv.conf has the
+      # 1.1.1.1 fallback so ACME itself can still resolve).
+      tls: 853
+
+    certFile: /certs/fullchain.pem
+    keyFile: /certs/key.pem
 
     log:
       level: info
@@ -85,6 +94,14 @@ in {
       [Unit]
       Description=Blocky DNS
       After=network-online.target
+      # Start after the real ACME issuance attempt (acme-order-renew-* is the
+      # lego service; acme-<cert> is only the minica self-signed placeholder)
+      # so /persist/blocky/certs is populated when possible. Wants, not
+      # Requires: blocky must still start and serve plain DNS if ACME fails
+      # (e.g. no internet) — it crash-loops on the empty cert dir until the
+      # cert lands, self-healing via Restart=always.
+      Wants=acme-order-renew-blocky.cookiegigi.com.service
+      After=acme-order-renew-blocky.cookiegigi.com.service
 
       [Container]
       Image=ghcr.io/0xerr0r/blocky:v0.38.0
@@ -95,7 +112,9 @@ in {
       PublishPort=127.0.0.1:53:53/udp
       PublishPort=192.168.1.49:53:53/tcp
       PublishPort=192.168.1.49:53:53/udp
+      PublishPort=192.168.1.49:853:853/tcp
       Volume=${blockyConf}:/app/config.yml:ro
+      Volume=/persist/blocky/certs:/certs:ro
       UserNS=keep-id:uid=53,gid=53
       Environment=TZ=Europe/Paris
 
