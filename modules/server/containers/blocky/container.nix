@@ -33,6 +33,26 @@
       prefetchExpires: 2h
       prefetchThreshold: 5
 
+    # DNSSEC validation (blocky v0.38 feature; user call 2027-01-02). Root
+    # cause of the xps flaky-browsing incident: with validation off, blocky
+    # caches whatever the QUERYING client's DO bit produced — a non-DO client
+    # (phone) priming a name stores a stripped answer, and every validating
+    # client (xps resolved, DNSSEC=true) then gets "no-signature" bogus
+    # (reproduced live: delv @192.168.1.49 → "insecurity proof failed").
+    # With validate:true, DO is set on ALL upstream queries, so cached
+    # entries always carry full RRSIG/NSEC material and per-client stripping
+    # happens at serve time — proven on an exact local 0.38.0 replica: same
+    # poisoning sequence → delv "fully validated", positive answers keep
+    # RRSIGs+AD on cache hits, unsigned zones unaffected, bogus domains
+    # (www.dnssec-failed.org) SERVFAIL for ALL LAN clients. Local answers
+    # (customDNS, zeroIp blocking) are served WITHOUT validation, so service
+    # names keep working for non-validating clients; xps resolves them via
+    # /etc/hosts (core-desktop.nix) because cookiegigi.com is signed and
+    # unsigned local answers can never pass resolved's validation.
+    # Accepted risk: a validator false-positive SERVFAILs a domain for every
+    # LAN client — one-line revert; EDE codes + log.level debug diagnose it.
+    dnssec:
+      validate: true
 
     customDNS:
       mapping:

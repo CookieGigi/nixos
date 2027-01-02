@@ -1,8 +1,9 @@
 # DNS over TLS + DNSSEC — xps ↔ blocky (2027-01-02)
 
 Implements the "Reduce xps network exposure" TODO item (user call 2027-01-02:
-LLMNR/mDNS off, Steam openings kept as-is, DNSSEC on, DoT included now).
-Branch `vibe/xps-network-exposure`.
+LLMNR/mDNS off, Steam openings kept as-is, DNSSEC on, DoT included now;
+closeout same day: service names via /etc/hosts + blocky `dnssec.validate:
+true`, both user calls). Branch `vibe/xps-network-exposure`.
 
 ## Architecture
 
@@ -31,10 +32,18 @@ Branch `vibe/xps-network-exposure`.
 - **DNSSEC=true globally** (`modules/desktop/core-desktop.nix`) — fail-closed
   validation, inherited by away links too (accepted risk; runtime escape
   hatch: `resolvectl dnssec <link> no`). Proven working end-to-end through
-  blocky 2027-01-02: `sigok.verteiltesysteme.net` authenticates,
-  `sigfail.verteiltesysteme.net` is rejected ("DNSSEC validation failed").
-  Note: unsigned zones (e.g. archlinux.org — no DS record) correctly show
-  "authenticated: no" while still resolving.
+  blocky 2027-01-02: isc.org/debian.org authenticate, www.dnssec-failed.org
+  is rejected ("DNSSEC validation failed") — the original
+  sigok/sigfail.verteiltesysteme.net test domains are NXDOMAIN since
+  2027-01 (retired). Note: unsigned zones (e.g. archlinux.org — no DS
+  record) correctly show "authenticated: no" while still resolving.
+- **Service names via /etc/hosts, not DNS** (`networking.hosts` in
+  `core-desktop.nix`, user call 2027-01-02): `cookiegigi.com` is
+  DNSSEC-signed (DS `2371 13 2`), so blocky's unsigned `customDNS` answers
+  for the 14 `*.cookiegigi.com` service names can never pass resolved's
+  fail-closed validation — they resolve locally to 192.168.1.49 instead
+  (bypasses DNS entirely). Keep in sync with the `customDNS` mapping in
+  `modules/server/containers/blocky/container.nix`.
 - **LLMNR + mDNS disabled globally** — LAN-multicast name protocols, no
   consumer repo-wide (no avahi, no `.local` refs; server-side HA mDNS
   discovery is unaffected).
@@ -79,6 +88,22 @@ Branch `vibe/xps-network-exposure`.
   empty cert dir until a cert lands — self-healing via `Restart=always`;
   the server's resolv.conf (`127.0.0.1` + `1.1.1.1`) lets ACME itself
   resolve meanwhile.
+- **DNSSEC validation enabled** (`dnssec.validate: true` in the blocky
+  config, user call 2027-01-02): fixes the cache-poisoning root cause of
+  the flaky-browsing incident — with validation off, blocky cached whatever
+  the querying client's DO bit produced, so a non-DO client (phone) priming
+  a name stripped RRSIGs for every validating client ("no-signature" bogus;
+  reproduced live: `delv @192.168.1.49` → "insecurity proof failed"). With
+  validation on, DO is set on all upstream queries, cached entries always
+  carry full proofs, and stripping happens per-client at serve time
+  (proven on an exact local 0.38.0 replica: same sequence → delv "fully
+  validated", positive answers keep RRSIGs+AD on cache hits, unsigned zones
+  unaffected). Side effects: bogus domains now SERVFAIL for ALL LAN clients
+  (LAN-wide protection); local answers (customDNS, blocking) are served
+  without validation; the first query per zone does DNSKEY/DS chain lookups
+  (results cached 1 h). Accepted risk: a validator false-positive breaks a
+  domain for every client — one-line revert, EDE codes + `log.level: debug`
+  diagnose it.
 
 ## Deploy
 
@@ -87,6 +112,9 @@ Branch `vibe/xps-network-exposure`.
    `journalctl -u acme-order-renew-blocky.cookiegigi.com -f` — success looks
    like "Installing new certificate" + the postRun copy; check
    `sudo ls -la /persist/blocky/certs` and `systemctl is-active blocky`).
+   The switch also recreates blocky with `dnssec.validate: true` — watch
+   `sudo journalctl -u blocky -f` for validation errors (EDE codes); the
+   first query per zone is slower (DNSKEY/DS chain lookups, cached 1 h).
 3. xps: `sudo nixos-rebuild switch --flake .#xps`, then reactivate the home
    profile so NM pushes the per-link DNS settings and the dispatcher fires:
    `sudo nmcli con up Cencurut` (brief wifi reconnect). **Must be sudo**:
@@ -96,7 +124,8 @@ Branch `vibe/xps-network-exposure`.
    `nmcli con up` fails with "No agents were available" AND drops the
    currently-working connection in the process (learned live 2027-01-02).
    Boot autoconnect is a system request and always works; a reboot is an
-   equally valid alternative.
+   equally valid alternative. The switch also deploys the /etc/hosts
+   service-name entries.
 
 ## Verify (post-switch)
 
@@ -105,13 +134,18 @@ resolvectl status            # link wlp0s20f3 must show:
                              #   DNS Servers: 192.168.1.49#blocky.cookiegigi.com
                              #   Protocols: +DNSOverTLS (strict, set by dispatcher)
                              # Global: -LLMNR -mDNS, DNSSEC=yes
-resolvectl query sigok.verteiltesysteme.net    # resolves, "authenticated: yes"
-resolvectl query sigfail.verteiltesysteme.net  # FAILS: "DNSSEC validation failed"
-resolvectl query grafana.cookiegigi.com         # customDNS via DoT → 192.168.1.49
-resolvectl query archlinux.org                  # resolves, "authenticated: no"
-                                               # (unsigned zone — correct)
-# encrypted transport check: any query on the Cencurut link must say
+resolvectl query isc.org                   # signed zone: "authenticated: yes"
+resolvectl query archlinux.org             # unsigned zone: resolves, "authenticated: no" (correct)
+resolvectl query www.dnssec-failed.org     # deliberately bogus zone: must FAIL validation
+resolvectl query grafana.cookiegigi.com    # service name → 192.168.1.49 via /etc/hosts
+                                           # (local — no DNS/DNSSEC involved)
+# encrypted transport check: any network query on the Cencurut link must say
 # "acquired via local or encrypted transport: yes"
+# cache-poisoning regression probe (pick a name not yet in blocky's cache):
+R="probe$RANDOM.debian.org"
+dig +nodnssec @192.168.1.49 $R A >/dev/null  # prime WITHOUT DO (phone simulation)
+delv @192.168.1.49 $R A                      # must say "fully validated"
+                                             # (before the fix: "insecurity proof failed")
 ```
 
 If the link shows a bare `192.168.1.49` without `#blocky.cookiegigi.com`,
@@ -142,4 +176,6 @@ dependency, so this may be no regression — confirm with the test above.
 
 Revert the merge (or `nixos-rebuild switch --rollback` on both hosts). xps
 returns to DHCP DNS via the router; the server keeps the ACME state
-(harmless) — the DoT listener simply loses its xps client.
+(harmless) — the DoT listener simply loses its xps client. Reverting also
+disables blocky's DNSSEC validation again (the cache-poisoning exposure
+returns with it).
