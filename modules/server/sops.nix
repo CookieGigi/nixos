@@ -58,21 +58,6 @@ _: {
         owner = "root";
         mode = "0400";
       };
-
-      # filen webdav proxy basic-auth credentials, shared with the xps
-      # backup job (backup.yaml). Owner cookiegigi: the proxy unit runs
-      # as that user (restic-backup.nix → webdavProxy); the root backup
-      # script reads the same tmpfs copies for its rclone env.
-      "filen-webdav-user" = {
-        sopsFile = ../../secrets/backup.yaml;
-        owner = "cookiegigi";
-        mode = "0400";
-      };
-      "filen-webdav-pass" = {
-        sopsFile = ../../secrets/backup.yaml;
-        owner = "cookiegigi";
-        mode = "0400";
-      };
     };
   };
 }

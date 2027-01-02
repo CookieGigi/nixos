@@ -15,18 +15,16 @@ service users, so this runs as root, not as a home-manager unit.
 
 Copy 3 rides `restic copy` from the local repo — the job never re-reads the
 tree for the cloud copy, only missing blobs go over the uplink. The cloud repo
-is reached through a localhost `filen webdav` proxy (`filen-webdav-proxy.service`,
-port 1902) + rclone's webdav backend — the same route the xps job validated
-live on 2026-12-06 (init/backup/restore through the proxy, sha256-identical
-round-trip). `90_BACKUPS/` is sync-ignored, so repo files never land in
-`~/Sync`.
-
-The proxy runs as `cookiegigi` so the CLI reuses the data dir that
-`filen-sync.service` keeps authenticated (the sops auth-config symlink —
-[filen.md](filen.md) bring-up). The backup script starts it before the cloud
-phase and stops it (plus its EXIT trap) after; it is never wanted at boot, and
-a leftover after a systemd kill is harmless: localhost-only behind its own
-basic auth.
+is reached through rclone's **native `filen` backend** — no local proxy since
+2027-01-02 (branch `vibe/webdav-proxy-elimination`, same change as the xps
+job): the backend talks straight to the Filen API, authenticating with the
+email + password + apiKey fields of the sops `filen-auth-config` blob
+(`secrets/filen.yaml` — the same blob `filen-sync.service` uses for the
+daemon). No loopback listener, no port, no credentials in argv. The old route
+(`filen-webdav-proxy.service` on port 1902 + rclone's webdav backend with
+proxy-specific sops credentials) was retired with it; the unit is gone and
+the script no longer starts/stops anything around the cloud phase.
+`90_BACKUPS/` is sync-ignored, so repo files never land in `~/Sync`.
 
 ## Related xps LAN retention (2026-12-31)
 
@@ -103,7 +101,7 @@ restore. A `pg_dump` pre-step is a possible refinement, not wired yet.
 |-----|------|---------|-------|
 | `restic-repo-password` | `secrets/backup.yaml` (shared with xps) | root: `xps-restic-maintenance` only | xps trust domain, not the server repo password above; server root can decrypt both xps repos as of 2026-12-31 |
 | `server-restic-repo-password` | `secrets/server-restic.yaml` (sops, both age recipients) | root: `RESTIC_PASSWORD_FILE` | **the only key to both server repos** — save a Bitwarden copy (`bwu`, new item). Retrieve: `sudo SOPS_AGE_KEY_FILE=/persist/var/lib/sops-nix/key.txt sops -d secrets/server-restic.yaml` (the age key is root-only — a bare `sops -d` in a user shell has no key and fails with "Failed to get the data key", the server itself decrypts fine). Separate trust domain from the xps `restic-repo-password` |
-| `filen-webdav-user` / `filen-webdav-pass` | `secrets/backup.yaml` (shared with xps) | the proxy unit + rclone env | proxy basic auth, NOT Filen account credentials |
+| `filen-auth-config` | `secrets/filen.yaml` | root backup script (cloud phase rclone env) + `filen-sync.service` daemon | the Filen CLI auth config blob; the script extracts email/password/apiKey for the native backend. The old `filen-webdav-user`/`filen-webdav-pass` entries still sit encrypted in `secrets/backup.yaml` (root-only age key) but are no longer declared — harmless |
 
 ## Retention
 
@@ -159,7 +157,7 @@ For manual restic commands:
 export RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password
 ```
 
-Failures retry hourly (`StartLimitIntervalSec = 0`); a flaky proxy start must
+Failures retry hourly (`StartLimitIntervalSec = 0`); a flaky cloud phase must
 not leave the offsite copy a week behind.
 
 ## Restore
@@ -169,15 +167,14 @@ not leave the offsite copy a week behind.
 sudo RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password \
   restic -r /backup/server-restic restore latest --target /tmp/restored
 
-# cloud-only (local disk dead): start the proxy manually, then
-sudo systemctl start filen-webdav-proxy.service
+# cloud-only (local disk dead): native backend, no proxy to start
 sudo env RESTIC_PASSWORD_FILE=/run/secrets/server-restic-repo-password \
-  RCLONE_CONFIG_FILEN_TYPE=webdav \
-  RCLONE_CONFIG_FILEN_URL=http://127.0.0.1:1902 \
-  RCLONE_CONFIG_FILEN_VENDOR=other \
-  RCLONE_CONFIG_FILEN_USER="$(cat /run/secrets/filen-webdav-user)" \
-  RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$(cat /run/secrets/filen-webdav-pass)")" \
-  restic -r 'rclone:FILEN:90_BACKUPS/server-restic' snapshots
+  bash -c 'auth_config=$(base64 -d /run/secrets/filen-auth-config)
+  export RCLONE_CONFIG_FILEN_TYPE=filen
+  export RCLONE_CONFIG_FILEN_EMAIL=$(jq -r .email <<<"$auth_config")
+  export RCLONE_CONFIG_FILEN_PASSWORD=$(rclone obscure "$(jq -r .password <<<"$auth_config")")
+  export RCLONE_CONFIG_FILEN_API_KEY=$(rclone obscure "$(jq -r .apiKey <<<"$auth_config")")
+  restic -r "rclone:FILEN:90_BACKUPS/server-restic" snapshots'
 ```
 
 The repo password is required for every path — if Bitwarden, sops and the
@@ -185,6 +182,18 @@ server are all lost, the backups are unreadable by design.
 
 ## Bring-up / verification status
 
+- 2027-01-02 webdav proxy eliminated (branch `vibe/webdav-proxy-elimination`,
+  same change as the xps job — see [restic-backup.md](restic-backup.md)
+  verification status for the full premise findings): `filen-webdav-proxy.service`
+  deleted, the script's cloud phase now sets the native-backend env from
+  `/run/secrets/filen-auth-config` (no start/stop/probe around it), sops
+  declarations of `filen-webdav-user`/`filen-webdav-pass` removed. A/B evals
+  vs main: systemd.services −`filen-webdav-proxy` only, sops secrets −the
+  two webdav creds only, all other ExecStart store paths byte-identical.
+  **Pending: `make server-switch` (user sudo window) + first manual run** —
+  the native path itself is proven on xps (identical blob, identical
+  backend); the server repo `90_BACKUPS/server-restic` uses the same route
+  shape with its own repo password.
 - The proxy + rclone + `restic copy` route itself was validated live from xps
   on 2026-12-06 (see [restic-backup.md](restic-backup.md)); this job reuses
   the identical mechanics with its own repo path and password.

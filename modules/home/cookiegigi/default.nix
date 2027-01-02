@@ -21,9 +21,7 @@
 
     # Weekly restic 3-2-1 backup (programs/backup.nix → restic-backup).
     # The repo password is the ONLY way to read either repo — keep a copy
-    # in Bitwarden (docs/restic-backup.md). The webdav pass is plaintext:
-    # the filen proxy needs it raw and the script derives rclone's
-    # obscured form at runtime (`rclone obscure`).
+    # in Bitwarden (docs/restic-backup.md).
     "restic-repo-password" = {
       sopsFile = ../../../secrets/backup.yaml;
       owner = config.users.users.cookiegigi.name;
@@ -34,13 +32,20 @@
       owner = config.users.users.cookiegigi.name;
       mode = "0400";
     };
-    "filen-webdav-user" = {
-      sopsFile = ../../../secrets/backup.yaml;
-      owner = config.users.users.cookiegigi.name;
-      mode = "0400";
-    };
-    "filen-webdav-pass" = {
-      sopsFile = ../../../secrets/backup.yaml;
+
+    # Filen CLI auth config for the restic cloud phase (programs/
+    # backup.nix → restic-backup): rclone's native filen backend
+    # authenticates with the email + password + apiKey fields of this
+    # blob (the SDK derives the account master key from the password;
+    # the apiKey replaces the interactive login). Same blob the
+    # server's filen-sync daemon uses (secrets/filen.yaml) — deployed
+    # under a different name so the desktop CLI's
+    # .filen-cli-auth-config symlink (programs/filen-sync.nix) keeps
+    # dangling: on xps the daemon authenticates from its keyring
+    # session and this copy is backup-only.
+    "filen-backup-auth" = {
+      sopsFile = ../../../secrets/filen.yaml;
+      key = "filen-auth-config";
       owner = config.users.users.cookiegigi.name;
       mode = "0400";
     };

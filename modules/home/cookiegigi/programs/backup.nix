@@ -190,9 +190,14 @@
   #         — the on-site second medium, with point-in-time history Filen's
   #         two-way sync cannot give.
   # Copy 3: a restic repo inside Filen 90_BACKUPS/xps-restic, reached via
-  #         `filen webdav` (localhost proxy) + rclone — the offsite copy.
-  #         Route validated live 2026-12-06: restic init/backup/restore
-  #         through the proxy, sha256-identical round-trip.
+  #         rclone's native filen backend — the offsite copy. No local
+  #         proxy: the backend talks straight to the Filen API from the
+  #         CLI auth config (sops filen-backup-auth), so there is no
+  #         loopback listener to pre-bind/sniff and no credentials in
+  #         argv (2027-01-02, docs/TODO.md security review). Route
+  #         validated live 2026-12-06 through the old webdav proxy and
+  #         re-validated 2027-01-02 through the native backend: same
+  #         repo listing, same snapshots, sha256-identical dump.
   # Both repos share one repo password (sops: restic-repo-password; the
   # Bitwarden copy is part of the runbook — without it both repos are
   # unreadable). The root-side xps-restic-maintenance job on the server also
@@ -380,10 +385,7 @@
     # Any phase failure fails the unit (hourly retry), but the LAN repo
     # keeps the new snapshot either way.
     umask 077
-    # bash stays on PATH for the WebDAV /dev/tcp readiness probe below;
-    # the script's own export would otherwise shadow it (found live: a
-    # missing bash made a reachability preflight report the wrong state).
-    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.curl}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.filen-cli}/bin"
+    export PATH="${pkgs.bash}/bin:${pkgs.coreutils}/bin:${pkgs.curl}/bin:${pkgs.restic}/bin:${pkgs.rclone}/bin:${pkgs.jq}/bin"
     # Fail on the first real error (docs/backup-monitoring.md): before
     # this a failed `restic backup` still reached `echo done` and the
     # unit exited 0 — success was a lie. The intentional `snapshots || init`
@@ -392,10 +394,9 @@
     set -euo pipefail
     # ── Monitoring bookkeeping: the EXIT trap records the real result
     # (ok / waiting / fail) into ~/.local/state/backup-monitor/ (see
-    # docs/backup-monitoring.md). proxy_pid stays empty until phase 2.
-    # A systemd kill (24 h timeout) bypasses the trap: the freshness
-    # check flags the leftover "running" state after 26 h.
-    proxy_pid=""
+    # docs/backup-monitoring.md). A systemd kill (24 h timeout) bypasses
+    # the trap: the freshness check flags the leftover "running" state
+    # after 26 h.
     err_msg=""
     die() {
       err_msg="$*"
@@ -403,7 +404,6 @@
       exit 1
     }
     trap 'rc=$?
-      if [ -n "$proxy_pid" ]; then kill "$proxy_pid" 2>/dev/null || true; fi
       st=fail
       if [ "$rc" -eq 0 ]; then st=ok; elif [ "$rc" -eq 75 ]; then st=waiting; fi
       ${backupState} finish restic "$st" "$err_msg" || true
@@ -411,7 +411,6 @@
     ${backupState} start restic
     lan_rest="https://restic.cookiegigi.com/xps"
     lan_health="https://restic.cookiegigi.com/healthz"
-    webdav_port=1901
 
     export RESTIC_PASSWORD_FILE=/run/secrets/restic-repo-password
     export RESTIC_REST_USERNAME=xps
@@ -449,32 +448,32 @@
     restic backup /persist/home/cookiegigi --exclude-file ${resticExcludes} \
       || die "restic backup failed (LAN repo)"
 
-    # ── Phase 2: cloud copy through the local `filen webdav` proxy.
-    # The proxy runs only for this phase (trap kills it on any exit);
-    # --w-user/--w-password are its own sops credentials, NOT Filen
-    # account credentials. ──
-    wd_user=$(cat /run/secrets/filen-webdav-user)
-    wd_pass=$(cat /run/secrets/filen-webdav-pass)
-    filen webdav --w-user "$wd_user" --w-password "$wd_pass" \
-      --w-hostname 127.0.0.1 --w-port "$webdav_port" &
-    proxy_pid=$!
-    up=0
-    for _ in $(seq 60); do
-      if timeout 2 bash -c "exec 3<>/dev/tcp/127.0.0.1/$webdav_port" 2>/dev/null; then
-        up=1
-        break
-      fi
-      sleep 1
-    done
-    if [ "$up" != 1 ]; then
-      die "filen webdav proxy did not come up in 60s"
-    fi
-
-    export RCLONE_CONFIG_FILEN_TYPE=webdav
-    export RCLONE_CONFIG_FILEN_URL="http://127.0.0.1:$webdav_port"
-    export RCLONE_CONFIG_FILEN_VENDOR=other
-    export RCLONE_CONFIG_FILEN_USER="$wd_user"
-    export RCLONE_CONFIG_FILEN_PASS="$(rclone obscure "$wd_pass")"
+    # ── Phase 2: cloud copy through rclone's native filen backend.
+    # No local proxy: the backend talks straight to the Filen API, so
+    # there is no loopback listener to pre-bind/sniff and no credentials
+    # in argv (process env is owner-readable only via /proc/<pid>/environ,
+    # unlike cmdline). Auth material is the Filen CLI auth config (sops
+    # filen-backup-auth, secrets/filen.yaml — the same blob the server's
+    # filen-sync daemon uses). Password mode: the SDK derives the account
+    # master key from the password (server-side salt) and the apiKey
+    # replaces the interactive login. Verified live 2027-01-02 against
+    # the existing cloud repo: identical listing, snapshots, sha256 dump. ──
+    [ -s /run/secrets/filen-backup-auth ] \
+      || die "filen auth config missing (/run/secrets/filen-backup-auth)"
+    auth_config=$(base64 -d /run/secrets/filen-backup-auth) \
+      || die "filen auth config is not valid base64"
+    f_email=$(jq -er .email <<<"$auth_config") \
+      || die "filen auth config: no email field"
+    f_password=$(jq -er .password <<<"$auth_config") \
+      || die "filen auth config: no password field"
+    f_apikey=$(jq -er .apiKey <<<"$auth_config") \
+      || die "filen auth config: no apiKey field"
+    unset auth_config
+    export RCLONE_CONFIG_FILEN_TYPE=filen
+    export RCLONE_CONFIG_FILEN_EMAIL="$f_email"
+    export RCLONE_CONFIG_FILEN_PASSWORD="$(rclone obscure "$f_password")"
+    export RCLONE_CONFIG_FILEN_API_KEY="$(rclone obscure "$f_apikey")"
+    unset f_email f_password f_apikey
 
     # Cloud repo first, secondary-repo env second: restic rejects
     # --from-* for anything but `copy` (rehearsal finding), so the ensure-
@@ -495,7 +494,7 @@
       || die "restic forget failed (cloud repo)"
 
     # ── Monthly-ish housekeeping (first run of the month): prune and check
-    # the cloud repo (WebDAV prune rewrites packs — slow, but 04:15 on the
+    # the cloud repo (prune rewrites packs — slow, but 04:15 on the
     # LAN is free time). LAN check rides the root maintenance job. ──
     if [ "$(date +%d)" -le 07 ]; then
       restic prune || die "restic prune failed (cloud repo)"
@@ -509,8 +508,8 @@ in {
   #   /persist/var/lib/sops-nix/key.txt)
   # - restic/rclone: the weekly 3-2-1 backup below (rclone is spawned by
   #   restic for the cloud repo backend and by the script for `obscure`;
-  #   filen-cli for the webdav phase comes from programs/filen-sync.nix
-  #   — the script's PATH export references the store path directly)
+  #   jq + coreutils base64 parse the filen auth config for the native
+  #   backend — referenced by store path in the script's PATH export)
   home.packages = with pkgs; [
     age
     restic
