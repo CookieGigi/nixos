@@ -197,14 +197,18 @@ server are all lost, the backups are unreadable by design.
   `qm56qhdns…` (the A/B-verified build), `/run/secrets/filen-auth-config`
   present, `filen-sync` user unit active (one transient restart at
   switch time from an unrelated CLI update-check network error, stable
-  since). **Still pending: the first native-path run** — today's Sat
-  06:00 timer fires the new script automatically, or
-  `sudo systemctl start server-restic-backup.service` manually;
-  verify after via `/run/node-exporter/backup.prom` (last_success
-  timestamp) + the unit journal. The native path itself is proven on
-  xps (identical blob, identical backend, deployed service run green);
-  the server repo `90_BACKUPS/server-restic` uses the same route
-  shape with its own repo password.
+  since). **→ first native-path run executed + verified 2027-01-02
+  03:32–03:48** (user sudo `systemctl start server-restic-backup.service`):
+  exit 0 in 980 s — local snapshot `9c574c3f` (159.662 GiB, parent
+  `b8c00bbb`), **cloud copy 139/139 packs through the native backend**
+  in 12:27 → cloud snapshot `386782b7`, forget keep-4 per policy on
+  both repos, monthly check "no errors were found" (4/4 snapshots),
+  monitor ok/cf 0 (backup.prom last_success 03:48:31, duration 980 s,
+  2.2 GiB uplink). Independent read-only proof from xps via the native
+  backend: `rclone lsf FILEN:90_BACKUPS/server-restic/snapshots` lists
+  `386782b7378df4…` — the exact snapshot file just saved. The item is
+  fully closed on both hosts; the Sat 06:00 timer rides this path from
+  now on.
 - The proxy + rclone + `restic copy` route itself was validated live from xps
   on 2026-12-06 (see [restic-backup.md](restic-backup.md)); this job reuses
   the identical mechanics with its own repo path and password.

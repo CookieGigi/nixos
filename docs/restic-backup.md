@@ -296,8 +296,9 @@ working but stops automated LAN retention.
   `340ab401` (parent `abd6a87f`), cloud copy 3/3 packs → `c522ae14`,
   forget per policy, monthly check clean, monitor `ok`/cf 0
   (`restic ok 60s` in events.log). Server switch verified over ssh
-  (see docs/server-backup.md); the server's first native-path run
-  rides today's Sat 06:00 timer.
+  and its first native-path run executed + verified the same morning
+  (139/139 packs, check clean — see docs/server-backup.md); both
+  hosts now ride the native backend.
 
 - 2026-12-31 append-only + root retention — **LIVE VERIFIED** (commit
   `85aa5f9`, server `j37w3kxn…`): the deployed script `7mipa2hm…` and unit
