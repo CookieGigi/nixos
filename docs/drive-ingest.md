@@ -12,7 +12,7 @@ ingest step anymore. Wiring: [drive-ingest.nix](../modules/server/drive-ingest.n
 |-----|---------------------------------------------|-------------------------------|---------------------|
 | immich external library | `~/Sync/80_PHOTOS`, `81_VIDEO` | `/media/pictures`, `/media/videos` | on library scan — the watch is load-bearing for the phone pipeline (§ below) |
 | jellyfin | `~/Sync/81_VIDEO` | `/media/videos` | on library scan |
-| bookorbit | `~/Sync/83_BOOKS` | `/books` | on app scan |
+| bookorbit | `~/Sync/83_BOOKS` | `/books` | on fs events — watch folders ON (manual UI setting, [LIBRARY-SETTINGS.md](../modules/server/containers/bookorbit/LIBRARY-SETTINGS.md)) |
 | paperless | staged from the whole `~/Sync` JD tree | consume dir (`/persist/paperless/consume`) | ≤ 5 min (copy-job timer) |
 
 The `/srv/sync/*` paths are **read-only bind mounts** of the mirror's JD
