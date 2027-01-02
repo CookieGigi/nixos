@@ -32,10 +32,11 @@ No Authelia change is needed for the web flow.
 - No group mappings initially: permissions stay manual. Mappings sync on
   every login and remove permissions when the group disappears from the
   token, so add them only deliberately (one group maps to one permission).
-- Keep the local password until the SSO login is verified end to end. Then
-  optionally set `DISABLE_LOCAL_AUTH=true` (app env) to disable password
-  sign-in; set it back to `false` and restart to recover access if Authelia
-  is unavailable.
+- `DISABLE_LOCAL_AUTH=true` is set in container.nix (2027-01-02, before
+  tunnel exposure): password sign-in is disabled and access is MFA-only
+  through Authelia. The upstream precondition is met — the superuser account
+  is linked to the enabled provider. Recovery if Authelia is unavailable:
+  set it back to `false`, switch/restart, log in locally, re-check.
 
 ## Not declarative (upstream decision)
 

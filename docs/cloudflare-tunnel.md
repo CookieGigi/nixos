@@ -3,8 +3,8 @@
 The server runs a remotely managed Cloudflare Tunnel using a SOPS-protected token.
 Its dashboard routes are not declared in this repository. Caddy has a separate
 HTTPS listener on host loopback port 8443, published only as `127.0.0.1:8443`.
-Only `auth.cookiegigi.com` and `photo.cookiegigi.com` have routes on that
-listener.
+Only `auth.cookiegigi.com`, `photo.cookiegigi.com` and `bookorbit.cookiegigi.com`
+have routes on that listener.
 The normal 80/443 listeners are published only on `192.168.1.49` and retain
 their private-network policy for LAN use. SSH is allowed through the host
 firewall only from `192.168.1.0/24` and loopback, not public IPv6 addresses.
@@ -18,9 +18,10 @@ the Cloudflare Tunnel dashboard:
 | --- | --- | --- |
 | `auth.cookiegigi.com` | `https://127.0.0.1:8443` | `auth.cookiegigi.com` |
 | `photo.cookiegigi.com` | `https://127.0.0.1:8443` | `photo.cookiegigi.com` |
+| `bookorbit.cookiegigi.com` | `https://127.0.0.1:8443` | `bookorbit.cookiegigi.com` |
 
 Keep TLS certificate verification enabled (do not enable `noTLSVerify`). Caddy
-obtains certificates with Cloudflare DNS-01; wait for both certificates
+obtains certificates with Cloudflare DNS-01; wait for all certificates
 to be available before cutting over. Set the TLS origin server name for each
 route so certificate verification works even though the service URL uses a
 loopback IP.
@@ -35,7 +36,10 @@ Restrict dashboard access and rotate the tunnel token if it is compromised.
 Do not put a generic Cloudflare Access login in front of these hostnames without
 testing OIDC callbacks, discovery, application APIs and mobile clients. Authelia
 already requires two factors for the configured OIDC clients; Immich still
-permits local password login as a recovery path. Use Cloudflare WAF/rate limits
+permits local password login as a recovery path. BookOrbit signs in through
+Authelia OIDC (two factors) with local password login disabled
+(`DISABLE_LOCAL_AUTH=true` since 2027-01-02), so its public access is
+MFA-only; recovery is setting it back to `false` and restarting. Use Cloudflare WAF/rate limits
 suited to the application traffic and review Cloudflare account MFA and audit
 logs. Avoid forwarding authentication/identity headers from untrusted clients
 to backends.
@@ -47,10 +51,11 @@ to backends.
 - Request an unlisted hostname on 8443 and confirm it receives no application
   response: `curl --resolve blocky.cookiegigi.com:8443:127.0.0.1 https://blocky.cookiegigi.com:8443/`.
   TLS may reject the hostname before Caddy returns an HTTP response.
-- From outside the LAN, verify only the two intended public hostnames resolve to
-  the tunnel and serve their respective applications; verify all other service
-  hosts are inaccessible from the tunnel. Check web and mobile OIDC login, local
-  Immich login, and certificate verification. Keep router port forwarding and
+- From outside the LAN, verify only the three intended public hostnames
+  resolve to the tunnel and serve their respective applications; verify all
+  other service hosts are inaccessible from the tunnel. Check web and mobile
+  OIDC login (Immich and BookOrbit), local Immich login, and certificate
+  verification. Keep router port forwarding and
   public IPv6 ingress disabled.
 
 This listener is an origin allowlist, not an authorization layer. Local processes

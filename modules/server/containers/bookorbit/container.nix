@@ -84,6 +84,10 @@
         # private/local issuers unless allowed. Trusted homelab: Caddy
         # private_only gates the front door to LAN/VPN.
         OIDC_ALLOW_LOCAL_ISSUERS = "true";
+        # Password sign-in disabled 2027-01-02 before tunnel exposure: the
+        # superuser account is linked to Authelia OIDC (two_factor), so
+        # public access is MFA-only. Recovery: set false, restart (OIDC.md).
+        DISABLE_LOCAL_AUTH = "true";
       };
       runInit = true;
       readOnly = true;

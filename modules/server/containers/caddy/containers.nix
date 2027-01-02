@@ -38,6 +38,10 @@
       reverse_proxy immich-server:2283
     }
 
+    https://bookorbit.cookiegigi.com:8443 {
+      reverse_proxy bookorbit:3000
+    }
+
     *.cookiegigi.com {
       tls {
         dns cloudflare {env.CLOUDFLARE_API_TOKEN}
